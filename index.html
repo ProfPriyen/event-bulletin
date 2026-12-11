@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Live bulletin of hackathons, tech fests and conferences in Ahmedabad and Gujarat with registration deadlines.">
+    <meta name="theme-color" content="#0f172a">
+    <title>Event Bulletin — Ahmedabad &amp; Gandhinagar • 2026–2027</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans (Display), Inter (Clean UI), JetBrains Mono (Metadata) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gsites: '#b0bec5',
+                        gsitesDark: '#90a4ae',
+                        slateDeep: '#0f172a',
+                        slateNavy: '#1e293b',
+                        slateMuted: '#475569',
+                        slateBorder: '#cbd5e1',
+                        surfaceLight: '#f8fafc',
+                        tealAccent: '#0f766e',
+                        tealSoft: '#ccfbf1',
+                        emeraldInk: '#065f46',
+                        emeraldBg: '#ecfdf5',
+                        emeraldBorder: '#a7f3d0',
+                        crimsonInk: '#991b1b',
+                        crimsonBg: '#fef2f2',
+                        crimsonBorder: '#fecaca',
+                        amberInk: '#92400e',
+                        amberBg: '#fffbeb',
+                        amberBorder: '#fde68a'
+                    },
+                    fontFamily: {
+                        display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    boxShadow: {
+                        card: '0 4px 16px -2px rgba(15, 23, 42, 0.10), 0 2px 6px -1px rgba(15, 23, 42, 0.06)',
+                        cardHover: '0 12px 26px -4px rgba(15, 23, 42, 0.16), 0 4px 10px -2px rgba(15, 23, 42, 0.08)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Seamless Google Sites iframe integration: zero horizontal overflow, clean scrollbars */
+        html, body {
+            background-color: #b0bec5;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        /* Hide scrollbars cleanly on horizontal pill bars for mobile */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* ---- UI polish ---- */
+        html { scroll-behavior: smooth; }
+        ::selection { background: #0f766e; color: #fff; }
+        article { animation: rise .45s cubic-bezier(.2,.7,.2,1) both; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+        article:hover { transform: translateY(-3px); box-shadow: 0 12px 26px -4px rgba(15,23,42,.16), 0 4px 10px -2px rgba(15,23,42,.08); }
+        #eventsGrid > article:nth-child(2) { animation-delay: .05s; } #eventsGrid > article:nth-child(3) { animation-delay: .1s; }
+        #eventsGrid > article:nth-child(4) { animation-delay: .15s; } #eventsGrid > article:nth-child(n+5) { animation-delay: .2s; }
+        @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+        .masthead-grid::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+            background-image: radial-gradient(rgba(255,255,255,.09) 1px, transparent 1px); background-size: 18px 18px; }
+        @media (min-width: 768px) {
+            section[aria-label="Event Bulletin Filters"] { position: sticky; top: 8px; z-index: 30; backdrop-filter: blur(8px); background: rgba(255,255,255,.96); }
+        }
+        #toTop { position: fixed; right: 16px; bottom: 16px; z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
+        #toTop.show { opacity: 1; pointer-events: auto; }
+        @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } article { animation: none; transition: none; } }
+        /* Clean A4 Print Stylesheet for Departmental Notice Board */
+        @media print {
+            html, body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print, #eventModal, #toastNotice {
+                display: none !important;
+            }
+            .shadow-card, .shadow-cardHover {
+                box-shadow: none !important;
+            }
+            article {
+                break-inside: avoid;
+                border: 1px solid #94a3b8 !important;
+                margin-bottom: 12px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gsites text-slateDeep font-sans antialiased selection:bg-slateDeep selection:text-white">
+
+    <!-- Embed-Friendly Container (Optimized for Google Sites iframe, zero fixed viewport bars) -->
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-7">
+
+        <!-- ===================================================================== -->
+        <!-- OFFICIAL ACADEMIC NOTICE BOARD HEADER                                 -->
+        <!-- ===================================================================== -->
+        <header class="bg-white border border-slateBorder rounded-2xl shadow-card overflow-hidden mb-5">
+            <!-- Top Institutional Status Bar -->
+            <div class="bg-slateDeep text-slate-100 px-4 sm:px-6 py-2.5 flex flex-wrap justify-between items-center gap-2 font-mono text-[11px] tracking-wider uppercase border-b-4 border-teal-500">
+                <span class="flex items-center gap-2 font-semibold">
+                    <span class="inline-block w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
+                    Academic &amp; Innovation Event Bulletin
+                </span>
+                <span id="liveClockDisplay" class="text-teal-200 font-medium">IST Sync: Loading...</span>
+            </div>
+
+            <!-- Main Masthead -->
+            <div class="px-5 py-7 sm:px-8 sm:py-9 masthead-grid bg-gradient-to-br from-slateDeep via-slateNavy to-[#0f3d4c] text-white relative overflow-hidden">
+                <div class="max-w-3xl mx-auto text-center relative z-10">
+                    <span class="inline-block px-3 py-1 mb-3 rounded-full bg-white/10 border border-white/15 font-mono text-[11px] uppercase tracking-[0.18em] text-teal-300 font-semibold">
+                        Ahmedabad &amp; Gandhinagar &bull; Session 2026&ndash;2027
+                    </span>
+                    <h1 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+                        Event Bulletin
+                    </h1>
+                    <p class="mt-2 font-mono text-xs sm:text-sm text-teal-200/90 tracking-wide">
+                        Hackathons &bull; Technical Summits &bull; Research Conferences &bull; Developer Meetups
+                    </p>
+                </div>
+            </div>
+
+            <!-- Live Metrics & Coordinator Clock Simulator Bar -->
+            <div class="px-4 sm:px-6 py-3 bg-surfaceLight border-t border-slateBorder flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs font-mono">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span class="px-2.5 py-1 bg-white border border-slateBorder rounded-md text-slateDeep">
+                        Total Events: <strong id="totalCount">18</strong>
+                    </span>
+                    <span class="px-2.5 py-1 bg-emeraldBg border border-emeraldBorder rounded-md text-emeraldInk font-semibold">
+                        Open: <strong id="openCount">0</strong>
+                    </span>
+                    <span class="px-2.5 py-1 bg-crimsonBg border border-crimsonBorder rounded-md text-crimsonInk font-semibold">
+                        Closed: <strong id="closedCount">0</strong>
+                    </span>
+                    <span id="syncChip" class="no-print px-2.5 py-1 bg-white border border-slateBorder rounded-md text-slateMuted font-semibold">Built-in data</span>
+                </div>
+
+                <!-- Coordinator Date Simulation & Print Control -->
+                <div class="no-print flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <label for="dateSimSelect" class="text-[11px] text-slateMuted uppercase font-semibold shrink-0">Reference Clock:</label>
+                    <select id="dateSimSelect" onchange="handleDateSimulationChange()" class="flex-1 sm:flex-initial min-h-[38px] bg-white border border-slateBorder hover:border-slateDeep text-slateDeep text-xs font-mono px-2.5 py-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-tealAccent cursor-pointer">
+                        <option value="live">Live IST Clock (Auto)</option>
+                        <option value="2026-12-10T12:00:00+05:30">Dec 10, 2026</option>
+                        <option value="2027-01-15T12:00:00+05:30">Jan 15, 2027</option>
+                        <option value="2027-02-15T12:00:00+05:30">Feb 15, 2027</option>
+                        <option value="2027-03-20T12:00:00+05:30">Mar 20, 2027</option>
+                    </select>
+                    <button onclick="window.print()" class="min-h-[38px] px-3 py-1.5 bg-white border border-slateBorder hover:border-slateDeep text-slateDeep text-xs font-mono font-semibold rounded-lg transition-colors cursor-pointer shrink-0" title="Print clean A4 notice sheet">
+                        Print &#128424;
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ===================================================================== -->
+        <!-- URGENT DEADLINES STRIP (CLOSING WITHIN 72 HOURS)                      -->
+        <!-- ===================================================================== -->
+        <section id="closingSoonBanner" aria-label="Closing Soon Deadlines" class="no-print hidden mb-5 bg-amberBg border border-amberBorder border-l-4 border-l-amber-500 rounded-2xl px-4 sm:px-5 py-3.5 shadow-card">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 bg-amber-500 text-white font-mono text-[10.5px] uppercase tracking-wider font-bold rounded-md">
+                        Closing Soon (&le; 72h)
+                    </span>
+                    <div id="closingSoonLinks" class="flex flex-wrap items-center gap-2 text-xs font-medium text-amberInk"></div>
+                </div>
+                <button onclick="dismissClosingSoon()" class="self-end sm:self-center text-xs font-mono text-amberInk/80 hover:text-amberInk underline cursor-pointer shrink-0">
+                    Hide
+                </button>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- FACULTY MENTORSHIP & STUDENT GUIDANCE BANNER                          -->
+        <!-- ===================================================================== -->
+        <section aria-label="Faculty Mentorship and Student Guidance" class="mb-5 bg-white border border-slateBorder rounded-2xl shadow-card overflow-hidden">
+            <div class="p-5 sm:p-7 bg-gradient-to-r from-surfaceLight via-white to-tealSoft/25 border-l-4 border-l-tealAccent">
+                <div class="flex flex-wrap items-center gap-2 mb-3">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-tealSoft text-tealAccent font-mono text-[10.5px] uppercase tracking-wider font-bold rounded-md">
+                        <span class="w-1.5 h-1.5 rounded-full bg-tealAccent"></span>
+                        Faculty Mentorship &amp; Guidance Desk
+                    </span>
+                    <span class="font-mono text-xs text-slateMuted font-medium">&bull; Hackathons, Conferences &amp; Innovation Showcases</span>
+                </div>
+
+                <!-- Motivational Headline -->
+                <h2 class="font-display text-lg sm:text-2xl font-extrabold text-slateDeep leading-snug tracking-tight max-w-3xl">
+                    Great engineering begins when classroom theory meets real-world problem solving — step out, build bold prototypes, and showcase your talent.
+                </h2>
+
+                <!-- Guidance Invitation -->
+                <p class="mt-2.5 text-sm sm:text-[15.5px] text-slateNavy/90 leading-relaxed max-w-3xl font-normal">
+                    &ldquo;Students are encouraged to reach out to the undersigned for any queries, team formation, idea validation, or participation guidance regarding these upcoming events, conferences, and hackathons.&rdquo;
+                </p>
+
+                <!-- Clean Inline Attribution Footer Strip -->
+                <div class="mt-4 pt-3 border-t border-slateBorder/80 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                    <div class="flex flex-wrap items-center gap-2 text-slateDeep">
+                        <span class="font-bold text-slateDeep">Prof. Priyen Patel</span>
+                    </div>
+                    <span class="text-[11px] text-slateMuted">Academic &amp; Innovation Mentorship</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- MONTH + STATUS/CATEGORY FILTER BAR & INSTANT SEARCH                   -->
+        <!-- ===================================================================== -->
+        <section aria-label="Event Bulletin Filters" class="no-print mb-5 bg-white border border-slateBorder p-4 sm:p-5 rounded-2xl shadow-card space-y-3.5">
+            <!-- Row 1: Month Filter Pills -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 pb-3 border-b border-slateBorder/80">
+                <span class="font-mono text-[11px] uppercase tracking-wider font-bold text-slateMuted shrink-0">Month:</span>
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0" role="tablist" id="monthTabs">
+                    <!-- month tabs are generated from the live data -->
+                </div>
+            </div>
+
+            <!-- Row 2: Status/Category Pills + Instant Search Input -->
+            <div class="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3">
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0" role="tablist" id="categoryTabs">
+                    <button data-filter="all" class="filter-tab active min-h-[40px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider border border-slateDeep bg-slateDeep text-white rounded-lg transition-colors cursor-pointer shrink-0">
+                        All
+                    </button>
+                    <button data-filter="open" class="filter-tab min-h-[40px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider border border-emeraldBorder bg-emeraldBg text-emeraldInk hover:border-emeraldInk rounded-lg transition-colors cursor-pointer shrink-0">
+                        Open
+                    </button>
+                    <button data-filter="saved" class="filter-tab min-h-[40px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider border border-amberBorder bg-amberBg text-amberInk hover:border-amberInk rounded-lg transition-colors cursor-pointer shrink-0">
+                        &#9733; Saved (<span id="savedCountBadge">0</span>)
+                    </button>
+                    <button data-filter="closed" class="filter-tab min-h-[40px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider border border-crimsonBorder bg-crimsonBg text-crimsonInk hover:border-crimsonInk rounded-lg transition-colors cursor-pointer shrink-0">
+                        Closed
+                    </button>
+                    <button data-filter="Hackathon" class="filter-tab min-h-[40px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider border border-slateBorder bg-surfaceLight text-slateDeep hover:border-slateDeep rounded-lg transition-colors cursor-pointer shrink-0">
+                        Hackathon
+                    </button>
+                    <button data-filter="Meetup" class="filter-tab min-h-[40px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider border border-slateBorder bg-surfaceLight text-slateDeep hover:border-slateDeep rounded-lg transition-colors cursor-pointer shrink-0">
+                        Meetup
+                    </button>
+                    <button data-filter="Tech Fest / Expo" class="filter-tab min-h-[40px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider border border-slateBorder bg-surfaceLight text-slateDeep hover:border-slateDeep rounded-lg transition-colors cursor-pointer shrink-0">
+                        Tech Fest / Expo
+                    </button>
+                    <button data-filter="Conference" class="filter-tab min-h-[40px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider border border-slateBorder bg-surfaceLight text-slateDeep hover:border-slateDeep rounded-lg transition-colors cursor-pointer shrink-0">
+                        Conference
+                    </button>
+                </div>
+
+                <!-- Search Input -->
+                <div class="relative w-full lg:w-72 shrink-0">
+                    <label for="searchInput" class="sr-only">Search events</label>
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        placeholder="Search event, venue, domain..." 
+                        class="w-full min-h-[42px] pl-9 pr-8 py-2 bg-surfaceLight border border-slateBorder focus:border-tealAccent focus:bg-white focus:outline-none focus:ring-2 focus:ring-tealAccent/20 text-base sm:text-xs font-sans text-slateDeep placeholder:text-slateMuted/75 rounded-lg transition-colors"
+                    >
+                    <svg class="w-4 h-4 text-slateMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-sm font-mono text-slateMuted hover:text-slateDeep cursor-pointer" title="Clear search">
+                        &times;
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- EVENT BULLETIN LISTINGS GRID & AGENDA VIEW                            -->
+        <!-- ===================================================================== -->
+        <main>
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3.5 px-1">
+                <h3 class="font-display text-lg sm:text-xl font-extrabold text-slateDeep" id="directoryHeading">Event Listings</h3>
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 bg-white/85 border border-slateBorder rounded-full font-mono text-[11px] font-semibold text-slateDeep" id="resultsIndicator">18 of 18 events</span>
+                    <!-- Cards vs Agenda View Toggle -->
+                    <div class="no-print inline-flex bg-white border border-slateBorder rounded-lg p-0.5 font-mono text-[11px]" role="group" aria-label="Layout view toggle">
+                        <button type="button" id="viewCardsBtn" onclick="setViewMode('cards')" class="px-2.5 py-1 rounded-md bg-slateDeep text-white font-semibold cursor-pointer transition-colors">
+                            Cards
+                        </button>
+                        <button type="button" id="viewAgendaBtn" onclick="setViewMode('agenda')" class="px-2.5 py-1 rounded-md text-slateMuted hover:text-slateDeep font-semibold cursor-pointer transition-colors">
+                            Agenda
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cards Grid: 1 col on mobile, 2 cols on desktop -->
+            <div id="eventsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                <!-- Populated dynamically via JS -->
+            </div>
+
+            <!-- Compact Chronological Agenda Table View -->
+            <div id="agendaContainer" class="hidden bg-white border border-slateBorder rounded-2xl shadow-card overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slateDeep text-white font-mono text-[11px] uppercase tracking-wider">
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-4">Event &amp; Host</th>
+                                <th class="py-3 px-4">Event Date</th>
+                                <th class="py-3 px-4">Reg. Deadline</th>
+                                <th class="py-3 px-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="agendaTableBody" class="divide-y divide-slateBorder text-xs sm:text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Empty Filter State -->
+            <div id="emptyState" class="hidden py-12 px-4 text-center border border-slateBorder rounded-2xl bg-white shadow-card">
+                <p class="font-display text-lg font-bold text-slateDeep mb-1">No matching events found.</p>
+                <p class="text-sm text-slateMuted mb-4">Select "All Months" or clear your active filters to view all listings.</p>
+                <button onclick="resetAllFilters()" class="min-h-[44px] px-5 py-2.5 bg-slateDeep text-white font-mono text-xs uppercase tracking-wider font-semibold hover:bg-tealAccent transition-colors rounded-xl cursor-pointer">
+                    Reset Filters
+                </button>
+            </div>
+        </main>
+
+        <!-- ===================================================================== -->
+        <!-- EMBED-READY COMPACT FOOTER                                            -->
+        <!-- ===================================================================== -->
+        <footer class="mt-8 bg-white border border-slateBorder rounded-2xl px-5 py-4 shadow-card flex flex-col sm:flex-row justify-between items-center gap-2 text-xs font-mono text-slateMuted">
+            <div>
+                <span class="text-slateDeep font-bold">Event Bulletin &bull; Ahmedabad &amp; Gandhinagar</span> &mdash; Curated by <span class="text-tealAccent font-bold">Prof. Priyen Patel</span>
+            </div>
+            <div>
+                IST Auto-Sync: <span class="text-emeraldInk font-semibold">OPEN</span> &rarr; <span class="text-crimsonInk font-semibold">CLOSED</span> &bull; Updates itself every 10 min
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- EVENT BRIEF & PARTICIPATION GUIDE MODAL                               -->
+    <!-- ===================================================================== -->
+    <div id="eventModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-slateDeep/70 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="bg-white border border-slateBorder max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl">
+            <!-- Modal Header -->
+            <div class="flex justify-between items-center px-5 py-3.5 border-b border-slateBorder bg-slateDeep text-white sticky top-0 z-10">
+                <span class="font-mono text-xs uppercase tracking-wider text-teal-300 font-semibold" id="modalCategoryTag">Event Brief</span>
+                <button onclick="closeEventModal()" class="min-h-[36px] font-mono text-xs px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg cursor-pointer transition-colors" aria-label="Close modal">
+                    Close &times;
+                </button>
+            </div>
+
+            <!-- Modal Content -->
+            <div class="p-5 sm:p-7">
+                <div class="flex flex-wrap items-center gap-2 mb-3" id="modalBadgeContainer"></div>
+                
+                <h2 id="modalTitle" class="font-display text-xl sm:text-2xl font-extrabold text-slateDeep leading-snug mb-4"></h2>
+                
+                <!-- Key Metadata Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-surfaceLight border border-slateBorder rounded-xl mb-5 font-mono text-xs">
+                    <div>
+                        <span class="text-slateMuted block uppercase text-[10px] font-bold">Event Schedule</span>
+                        <span class="text-slateDeep font-semibold mt-0.5 block" id="modalDate"></span>
+                    </div>
+                    <div>
+                        <span class="text-slateMuted block uppercase text-[10px] font-bold">Registration Deadline</span>
+                        <span class="text-crimsonInk font-bold mt-0.5 block" id="modalDeadlineText"></span>
+                    </div>
+                    <div>
+                        <span class="text-slateMuted block uppercase text-[10px] font-bold">Host Institution / Venue</span>
+                        <span class="text-slateDeep font-semibold mt-0.5 block" id="modalVenue"></span>
+                    </div>
+                    <div>
+                        <span class="text-slateMuted block uppercase text-[10px] font-bold">Eligibility &amp; Team Size</span>
+                        <span class="text-tealAccent font-semibold mt-0.5 block" id="modalAudience"></span>
+                    </div>
+                </div>
+
+                <!-- Detailed Guide Sections -->
+                <div class="space-y-4 text-sm leading-relaxed text-slateDeep">
+                    <div>
+                        <h3 class="font-display text-base font-bold text-slateDeep border-b border-slateBorder pb-1 mb-1.5">Overview &amp; Problem Domains</h3>
+                        <p id="modalDescription" class="text-slateMuted text-xs sm:text-sm"></p>
+                    </div>
+
+                    <div>
+                        <h3 class="font-display text-base font-bold text-slateDeep border-b border-slateBorder pb-1 mb-1.5">Prizes, Grants &amp; Career Opportunities</h3>
+                        <p id="modalPrizes" class="text-slateMuted text-xs sm:text-sm"></p>
+                    </div>
+
+                    <div>
+                        <h3 class="font-display text-base font-bold text-slateDeep border-b border-slateBorder pb-1 mb-1.5">Key Tracks &amp; Technologies</h3>
+                        <div id="modalTracks" class="flex flex-wrap gap-1.5 pt-1"></div>
+                    </div>
+
+                    <!-- Faculty Guidance Reminder inside Modal -->
+                    <div class="bg-surfaceLight border border-slateBorder border-l-4 border-l-tealAccent p-4 rounded-xl">
+                        <p class="font-mono text-[10.5px] uppercase tracking-wider text-tealAccent font-bold mb-1">Participation Advisory &amp; Faculty Mentorship</p>
+                        <p id="modalNotes" class="text-xs text-slateDeep mb-2.5"></p>
+                        <p class="text-xs text-slateMuted border-t border-slateBorder pt-2">
+                            For team formation, proposal review, or participation guidance, students are encouraged to consult <strong class="text-slateDeep">the undersigned</strong> prior to registration.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Modal Actions: Official Portal + Google Calendar + WhatsApp Share + Copy Brief -->
+                <div class="mt-6 pt-4 border-t border-slateBorder flex flex-col sm:flex-row flex-wrap justify-between items-stretch sm:items-center gap-2.5">
+                    <div class="flex flex-col sm:flex-row flex-wrap gap-2">
+                        <a id="officialSearchBtn" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[42px] px-3.5 py-2 bg-slateDeep text-white hover:bg-tealAccent font-mono text-xs uppercase tracking-wider font-semibold rounded-xl transition-colors inline-flex items-center justify-center gap-1.5">
+                            Official Portal &#8599;
+                        </a>
+                        <a id="googleCalBtn" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[42px] px-3.5 py-2 bg-tealAccent text-white hover:bg-slateDeep font-mono text-xs uppercase tracking-wider font-semibold rounded-xl transition-colors inline-flex items-center justify-center gap-1.5">
+                            + Calendar
+                        </a>
+                        <a id="whatsappShareBtn" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[42px] px-3.5 py-2 bg-emeraldBg text-emeraldInk border border-emeraldBorder hover:bg-emerald-100 font-mono text-xs uppercase tracking-wider font-semibold rounded-xl transition-colors inline-flex items-center justify-center gap-1.5">
+                            Share &#8599;
+                        </a>
+                        <button onclick="copyEventSummary()" class="min-h-[42px] px-3.5 py-2 border border-slateBorder bg-surfaceLight hover:bg-slateBorder/40 font-mono text-xs uppercase tracking-wider font-semibold text-slateDeep transition-colors rounded-xl cursor-pointer">
+                            Copy Brief
+                        </button>
+                    </div>
+                    <button onclick="closeEventModal()" class="min-h-[42px] px-4 py-2 border border-slateBorder bg-white text-slateDeep font-mono text-xs uppercase tracking-wider font-semibold hover:bg-surfaceLight transition-colors rounded-xl cursor-pointer">
+                        Done
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Non-Intrusive Toast Notification -->
+    <div id="toastNotice" class="fixed bottom-4 right-4 z-50 hidden bg-slateDeep text-white border border-teal-400 px-4 py-3 rounded-xl shadow-xl font-mono text-xs">
+        <span id="toastMessage">Copied to clipboard.</span>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT LOGIC: AUTO OPEN/CLOSED ENGINE + LIVE COUNTDOWN + FILTERS  -->
+    <!-- ===================================================================== -->
+    <script>
+        /* =====================================================================
+         *  CONFIGURATION  -  the only part you normally need to edit
+         * ===================================================================== */
+        // Paste your Google Sheet "Publish to web" CSV link (or Apps Script /exec link) between the quotes.
+        // Leave empty to run on the built-in events only.
+        const LIVE_FEED_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtgfrp8Jn5s3Om62iP_leqpRH9aT6KjtugYofm1VCJO44V0fm65aKRk0YG8U8HVtqx7YuQc7JS9nx-/pub?gid=1867028190&single=true&output=csv';
+        const LIVE_REFRESH_MS = 10 * 60 * 1000;   // re-check the sheet every 10 minutes
+        const LIVE_CACHE_KEY = 'eb-live-cache-v1';
+    </script>
+    <script>
+        /* =====================================================================
+         *  1. BUILT-IN EVENTS (offline fallback)  ->  2. LIVE FEED  ->  3. UI
+         * ===================================================================== */
+        /**
+         * 18 Curated Ahmedabad & Gujarat Computer Stream Events (2026–2027)
+         * Includes all 10 original notices + 8 upcoming Dec 2026 – Mar 2027 events.
+         */
+        let eventsData = [
+            // --- EXISTING 10 EVENTS ---
+            {
+                id: 1,
+                title: "GDG DevFest Ahmedabad 2026",
+                host: "Google Developer Groups (GDG) Ahmedabad",
+                venue: "Shree Shakti Convention Centre, Ahmedabad",
+                eventDate: "Dec 4, 2026",
+                monthTag: "Dec 2026",
+                calStart: "20261204",
+                calEnd: "20261205",
+                deadlineDisplay: "Dec 2, 2026 (11:59 PM IST)",
+                deadlineISO: "2026-12-02T23:59:59+05:30",
+                category: "Meetup",
+                audience: "B.E./B.Tech, BCA, MCA Students & Developers (Individual)",
+                fee: "Student Pass (Concluded)",
+                shortSummary: "Gujarat's flagship community developer conference covering Gemini AI, Google Cloud, Kotlin Multiplatform, and modern web engineering.",
+                description: "Over 1,200 student developers and engineers gathered in Ahmedabad for multi-track keynotes, hands-on AI codelabs, and open-source mentorship sessions.",
+                prizes: "Official GDG DevFest swag kits, Google Cloud skill badges, and direct networking with Google Developer Experts (GDEs).",
+                tracks: ["Gemini & Vertex AI", "Google Cloud", "Android & Kotlin", "Modern Web"],
+                notes: "Registration closed on Dec 2, 2026. Workshop repositories remain accessible via GDG Ahmedabad community channels."
+            },
+            {
+                id: 2,
+                title: "Tic-Tech-Toe 2026 — Annual Hackathon",
+                host: "IEEE Student Branch, DA-IICT",
+                venue: "DA-IICT Campus, Gandhinagar–Ahmedabad Corridor",
+                eventDate: "Nov 21–22, 2026",
+                monthTag: "Dec 2026",
+                calStart: "20261121",
+                calEnd: "20261123",
+                deadlineDisplay: "Nov 15, 2026 (11:59 PM IST)",
+                deadlineISO: "2026-11-15T23:59:59+05:30",
+                category: "Hackathon",
+                audience: "Undergraduate CS/IT Students (Teams of 2–4)",
+                fee: "Free for Shortlisted Teams",
+                shortSummary: "36-hour flagship collegiate hackathon at DA-IICT challenging student teams to engineer scalable civic-tech, FinTech, and AI solutions.",
+                description: "Tic-Tech-Toe brings together top student programmers across Gujarat for intense coding sprints, midnight mentor clinics, and live jury pitching.",
+                prizes: "Prize pool worth ₹1,50,000+ across Best Overall Hack, Best Freshman Team, and Sponsor API tracks.",
+                tracks: ["FinTech & Web3", "AI/ML Systems", "Healthcare & CivicTech", "Open Innovation"],
+                notes: "2026 edition concluded. Look out for problem statement archives for practice."
+            },
+            {
+                id: 3,
+                title: "AWS Student Community Day Ahmedabad 2026",
+                host: "AWS Cloud Clubs & AWS User Group Ahmedabad",
+                venue: "Silver Oak University, Gota, Ahmedabad",
+                eventDate: "Dec 12, 2026",
+                monthTag: "Dec 2026",
+                calStart: "20261212",
+                calEnd: "20261213",
+                deadlineDisplay: "Dec 11, 2026 (08:00 PM IST)",
+                deadlineISO: "2026-12-11T20:00:00+05:30",
+                category: "Meetup",
+                audience: "B.E./B.Tech, BCA, MCA & M.Sc. IT Students (Individual)",
+                fee: "₹100 (Student Pass)",
+                shortSummary: "Hands-on cloud engineering symposium featuring AWS serverless labs, IAM security clinics, CI/CD pipelines, and Bedrock Generative AI.",
+                description: "Designed exclusively for university students in Gujarat to gain practical cloud deployment experience under the guidance of AWS Community Builders.",
+                prizes: "AWS Cloud credits, certification exam vouchers, and student builder recognition.",
+                tracks: ["AWS Serverless", "Cloud Security & IAM", "DevOps & CI/CD", "Amazon Bedrock AI"],
+                notes: "Carry your college ID card and a laptop with an active AWS Free Tier account."
+            },
+            {
+                id: 11,
+                title: "TechAI India Summit – Ahmedabad 2026",
+                host: "TechAI India Community & Enterprise AI Leaders",
+                venue: "Welcomhotel by ITC Hotels, Ashram Road, Ahmedabad",
+                eventDate: "Dec 12, 2026",
+                monthTag: "Dec 2026",
+                calStart: "20261212",
+                calEnd: "20261213",
+                deadlineDisplay: "Dec 11, 2026 (06:00 PM IST)",
+                deadlineISO: "2026-12-11T18:00:00+05:30",
+                category: "Conference",
+                audience: "CS/AI Students, Researchers & Software Engineers",
+                fee: "Student Delegate Pass Available",
+                shortSummary: "Executive and developer AI summit in Ahmedabad exploring enterprise LLM deployment, agentic workflows, and applied computer vision.",
+                description: "Brings together AI architects, startup founders, and final-year engineering students on Ashram Road for live product showcases and technical panel sessions.",
+                prizes: "Industry networking, AI developer certificates, and early-career startup mentorship.",
+                tracks: ["Agentic AI Systems", "Enterprise LLMs", "MLOps & Edge AI", "AI Ethics & Governance"],
+                notes: "Carry valid college ID for student delegate check-in at Welcomhotel Ashram Road."
+            },
+            {
+                id: 4,
+                title: "Smart India Hackathon (SIH) — Ahmedabad Nodal Centre Round",
+                host: "Ministry of Education Innovation Cell & Nodal Institute Ahmedabad",
+                venue: "L.D. College of Engineering (LDCE) / Nodal Centre, Ahmedabad",
+                eventDate: "Dec 18–19, 2026",
+                monthTag: "Dec 2026",
+                calStart: "20261218",
+                calEnd: "20261220",
+                deadlineDisplay: "Dec 14, 2026 (06:00 PM IST)",
+                deadlineISO: "2026-12-14T18:00:00+05:30",
+                category: "Hackathon",
+                audience: "College Teams (6 Members, min. 1 Female Member)",
+                fee: "Free (Institutional Nomination)",
+                shortSummary: "36-hour non-stop national software & hardware grand finale hosted at the Ahmedabad nodal hub solving real ministerial problem statements.",
+                description: "Shortlisted student teams build production-ready prototypes for central ministries, state departments, and public sector enterprises.",
+                prizes: "₹1,00,000 cash prize per winning problem statement + national recognition.",
+                tracks: ["Smart Automation", "Cybersecurity & Blockchain", "AI Governance", "Clean & Green Tech"],
+                notes: "Ensure institutional SPOC consent letter and team PPT adhere strictly to the official SIH format."
+            },
+            {
+                id: 5,
+                title: "PyCon / Python Ahmedabad Winter Meetup",
+                host: "Python Ahmedabad User Group (PyAhmedabad)",
+                venue: "IIM Ahmedabad Ventures / Tech Hub, SG Highway",
+                eventDate: "Dec 20, 2026",
+                monthTag: "Dec 2026",
+                calStart: "20261220",
+                calEnd: "20261221",
+                deadlineDisplay: "Dec 19, 2026 (05:00 PM IST)",
+                deadlineISO: "2026-12-19T17:00:00+05:30",
+                category: "Meetup",
+                audience: "CS/IT Students, Python Developers & Data Enthusiasts",
+                fee: "Free Entry (Prior RSVP Required)",
+                shortSummary: "Monthly developer meetup focusing on FastAPI microservices, async Python, LLM orchestration, and open-source sprint contributions.",
+                description: "Interactive technical talks and lightning demos by Ahmedabad Python engineers and student contributors.",
+                prizes: "Open-source mentorship, lightning talk certificates, and community networking.",
+                tracks: ["FastAPI & Backend", "Python for AI/Data", "Asyncio & Performance", "Open Source"],
+                notes: "Students can submit 5-minute lightning talk proposals at the venue check-in desk."
+            },
+            {
+                id: 12,
+                title: "Atlassian Team '26 Europe: Key Highlights & JSM Meetup",
+                host: "Atlassian Community Events (ACE) Ahmedabad",
+                venue: "Fortune Select SG Highway, Ahmedabad",
+                eventDate: "Dec 27, 2026",
+                monthTag: "Dec 2026",
+                calStart: "20261227",
+                calEnd: "20261228",
+                deadlineDisplay: "Dec 25, 2026 (11:59 PM IST)",
+                deadlineISO: "2026-12-25T23:59:59+05:30",
+                category: "Meetup",
+                audience: "CS/IT Students, Agile Enthusiasts & DevOps Learners",
+                fee: "Free Entry (RSVP Required)",
+                shortSummary: "Community recap of Atlassian Team '26 Europe featuring Jira Service Management (JSM), Rovo AI teamwork agents, and agile DevOps workflows.",
+                description: "Learn modern software project management, incident response automation, and AI-assisted documentation directly from Atlassian community leaders in Ahmedabad.",
+                prizes: "Atlassian community swag, Jira/Confluence workflow templates, and networking lunch.",
+                tracks: ["Jira Service Management", "Rovo AI Agents", "Agile & DevOps", "Software Project Tracking"],
+                notes: "Great practical session for 2nd and 3rd-year students managing semester capstone repositories."
+            },
+            {
+                id: 16,
+                title: "Odoo x JG University Hackathon 2027",
+                host: "Odoo India & JG University, Ahmedabad",
+                venue: "JG University Campus, Thaltej, Ahmedabad (Virtual Round: Jan 2)",
+                eventDate: "Feb 6–7, 2027 (Virtual: Jan 2, 2027)",
+                monthTag: "Feb 2027",
+                calStart: "20270206",
+                calEnd: "20270208",
+                deadlineDisplay: "Dec 27, 2026 (11:59 PM IST)",
+                deadlineISO: "2026-12-27T23:59:59+05:30",
+                category: "Hackathon",
+                audience: "B.E./B.Tech, BCA, MCA & M.Sc. IT Students (Teams of 2–4)",
+                fee: "Free Registration",
+                shortSummary: "Multi-stage national coding hackathon culminating in a 24-hour on-campus finale at JG University, Thaltej with ₹1,05,000 cash prizes and placement offers.",
+                description: "Starts with a virtual qualifier on Jan 2, 2027, followed by the 24-hour grand finale on Feb 6–7, 2027 at JG University, Ahmedabad, evaluating full-stack engineering and business logic.",
+                prizes: "₹1,05,000 total cash prizes + 5–8 LPA placement & internship opportunities at Odoo India.",
+                tracks: ["Full-Stack Web Apps", "Python & PostgreSQL", "Business Process Automation", "UI/UX & Rapid Prototyping"],
+                notes: "Note early registration deadline on Dec 27, 2026 ahead of the Jan 2 virtual screening round!"
+            },
+            {
+                id: 6,
+                title: "Odoo Combat 2027 — Student Coding Sprint",
+                host: "Odoo India & Campus Developer Chapters",
+                venue: "Odoo India Campus / Gandhinagar–SG Highway Hub",
+                eventDate: "Jan 17–18, 2027",
+                monthTag: "Jan 2027",
+                calStart: "20270117",
+                calEnd: "20270119",
+                deadlineDisplay: "Jan 10, 2027 (11:59 PM IST)",
+                deadlineISO: "2027-01-10T23:59:59+05:30",
+                category: "Hackathon",
+                audience: "B.E./B.Tech, MCA & M.Sc. IT Students (Teams of 2–4)",
+                fee: "Free Entry",
+                shortSummary: "24-hour full-stack software engineering battle challenging student teams to architect custom ERP modules, Python workflows, and OWL UI apps.",
+                description: "Participants solve real-world business automation challenges using Python, PostgreSQL, JavaScript, and modern web frameworks with direct mentorship from Odoo engineers.",
+                prizes: "Cash prizes worth ₹1,00,000+ and direct internship / pre-placement interview fast-tracks at Odoo India.",
+                tracks: ["Python & PostgreSQL", "Full-Stack ERP", "Business Automation", "Modern JS / OWL"],
+                notes: "Strong command of Python, relational database design, and Git workflows is recommended."
+            },
+            {
+                id: 7,
+                title: "LJ Innovation Village 2027 (Annual Edition)",
+                host: "Lok Jagruti Kendra (LJK) University & LJ Group of Institutes",
+                venue: "LJ Campus, LJ University Road, Off S.G. Road, Sarkhej, Ahmedabad",
+                eventDate: "Jan 30, 2027",
+                monthTag: "Jan 2027",
+                calStart: "20270130",
+                calEnd: "20270131",
+                deadlineDisplay: "Jan 10, 2027 (11:59 PM IST)",
+                deadlineISO: "2027-01-10T23:59:59+05:30",
+                category: "Tech Fest / Expo",
+                audience: "Diploma, UG/PG (CSE, IT, MCA, B.Tech) & Student Startups (1–5 Members)",
+                fee: "Free Student Innovator Registration",
+                shortSummary: "Gujarat's premier annual student innovation, working software prototype, and startup showcase before angel investors and industry mentors.",
+                description: "Computer Engineering, IT, and MCA teams demonstrate live software products, AI platforms, and hardware-software prototypes in dedicated exhibition stalls.",
+                prizes: "Start-up Grant from Nodal Institute, prototyping financial support, and progression to Start-up Week 24x7 incubation.",
+                tracks: ["Working Software Products", "AI & ML Prototypes", "IoT & Hardware-Software", "Student Startups"],
+                notes: "Official Portal: ljinnovationvillage.in | Contact: ljiv@ljku.edu.in. Working prototype demo is mandatory at the stall."
+            },
+            {
+                id: 13,
+                title: "Lokmanya TechFest 2027 — State-Level 24-Hour Hackathon",
+                host: "Lokmanya Institute of Management and Computer Application",
+                venue: "Lokmanya Campus, Satellite / Shivranjani Area, Ahmedabad",
+                eventDate: "Feb 1, 2027 (Grand Finale)",
+                monthTag: "Feb 2027",
+                calStart: "20270201",
+                calEnd: "20270202",
+                deadlineDisplay: "Jan 14, 2027 (11:59 PM IST)",
+                deadlineISO: "2027-01-14T23:59:59+05:30",
+                category: "Hackathon",
+                audience: "BCA, B.Sc. IT, B.E./B.Tech & MCA Students across Gujarat (Teams of 2–4)",
+                fee: "Nominal Team Registration",
+                shortSummary: "State-level 24-hour coding marathon uniting Gujarat's computer application and engineering students to build real-world software solutions.",
+                description: "Teams compete over 24 hours on industry-curated software tracks with live code evaluations, UI/UX reviews, and final stage demos.",
+                prizes: "₹40,000+ cash prize pool, winner trophies, and merit certificates.",
+                tracks: ["Web & Mobile Development", "Applied AI & Automation", "FinTech & EdTech", "Open Civic Innovation"],
+                notes: "Register before Jan 14, 2027. Contact Prof. Priyen Patel for team formation and problem selection."
+            },
+            {
+                id: 14,
+                title: "TSOW HR & Tech Product Meetup Ahmedabad",
+                host: "The Shape of Work (TSOW) Community Ahmedabad",
+                venue: "Tech Co-Working Hub, SG Highway, Ahmedabad",
+                eventDate: "Jan 23, 2027",
+                monthTag: "Jan 2027",
+                calStart: "20270123",
+                calEnd: "20270124",
+                deadlineDisplay: "Jan 21, 2027 (08:00 PM IST)",
+                deadlineISO: "2027-01-21T20:00:00+05:30",
+                category: "Meetup",
+                audience: "Final/Pre-Final Year CS/IT Students, Product Builders & Tech Leads",
+                fee: "Free (Curated RSVP)",
+                shortSummary: "Interactive Ahmedabad community meetup bridging tech product engineering, AI-driven hiring trends, and career readiness for emerging developers.",
+                description: "Features candid discussions with Ahmedabad engineering managers and product builders on what tech teams look for in student portfolios and open-source projects.",
+                prizes: "Direct resume/portfolio feedback, industry mentorship, and community networking.",
+                tracks: ["Tech Product Building", "AI in Workplace Tools", "Engineering Careers", "Portfolio & Hiring Insights"],
+                notes: "Ideal for students preparing for summer internships and campus placement interviews."
+            },
+            {
+                id: 8,
+                title: "MINeD 2027 — National Hackathon",
+                host: "Centre of Excellence in Data Science, Nirma University",
+                venue: "Institute of Technology, Nirma University, SG Highway, Ahmedabad",
+                eventDate: "Feb 6–8, 2027",
+                monthTag: "Feb 2027",
+                calStart: "20270206",
+                calEnd: "20270209",
+                deadlineDisplay: "Jan 25, 2027 (11:59 PM IST)",
+                deadlineISO: "2027-01-25T23:59:59+05:30",
+                category: "Hackathon",
+                audience: "Undergraduate & Postgraduate CS/AI/Data Science Students (Teams of 2–5)",
+                fee: "Free (Shortlisting via Idea Submission)",
+                shortSummary: "48-hour flagship Data Science, Artificial Intelligence, and Machine Learning hackathon organized by Nirma University in partnership with industry leaders.",
+                description: "MINeD challenges student researchers and developers to solve complex industrial datasets, computer vision problems, and generative AI tracks.",
+                prizes: "₹2,00,000+ total prize pool, research internship opportunities, and industry mentorship.",
+                tracks: ["Data Science & Predictive ML", "Generative AI & NLP", "Computer Vision", "Industrial Analytics"],
+                notes: "Teams must submit an initial approach note/abstract before the Jan 25 deadline for round-one shortlisting."
+            },
+            {
+                id: 15,
+                title: "4th International Conference on Modern Optimization & Resilient Smart Systems (4th ICMOTARSS)",
+                host: "LJ University & International Research Committee",
+                venue: "LJ University Road, Off S.G. Road, Ahmedabad",
+                eventDate: "Feb 5, 2027",
+                monthTag: "Feb 2027",
+                calStart: "20270205",
+                calEnd: "20270206",
+                deadlineDisplay: "Jan 28, 2027 (11:59 PM IST)",
+                deadlineISO: "2027-01-28T23:59:59+05:30",
+                category: "Conference",
+                audience: "B.Tech/M.Tech Research Students, Faculty & Data Science Scholars",
+                fee: "Student Author / Attendee Registration",
+                shortSummary: "International peer-reviewed conference in Ahmedabad dedicated to optimization algorithms, resilient smart systems, AI modeling, and sustainable computing.",
+                description: "Provides an academic platform for undergraduate and postgraduate computer engineering researchers to present capstone papers, algorithms, and smart-system architectures.",
+                prizes: "Conference proceedings publication, Best Student Paper Award, and academic research recognition.",
+                tracks: ["Optimization Algorithms", "Resilient Smart Systems", "AI & Data Engineering", "IoT & Cyber-Physical Systems"],
+                notes: "Consult Prof. Priyen Patel early if you plan to submit your final-year project paper or poster."
+            },
+            {
+                id: 9,
+                title: "Ingenium 2027 — Annual Tech Fest & Hackathon",
+                host: "School of Engineering and Applied Science (SEAS), Ahmedabad University",
+                venue: "Ahmedabad University Central Campus, Navrangpura, Ahmedabad",
+                eventDate: "Feb 12–14, 2027",
+                monthTag: "Feb 2027",
+                calStart: "20270212",
+                calEnd: "20270215",
+                deadlineDisplay: "Feb 5, 2027 (11:59 PM IST)",
+                deadlineISO: "2027-02-05T23:59:59+05:30",
+                category: "Tech Fest / Expo",
+                audience: "All University Engineering & CS Students (Solo & Team Events)",
+                fee: "Nominal Event Pass / Free Hackathon Qualifier",
+                shortSummary: "Ahmedabad University's flagship annual technology festival featuring a 24-hour hackathon, competitive programming, robotics, and tech talks.",
+                description: "Ingenium brings together student coders, algorithm enthusiasts, and builders across Gujarat for competitive coding contests, capture-the-flag (CTF) cybersecurity challenges, and product showcases.",
+                prizes: "Cash awards worth ₹1,25,000+, certificates of merit, and sponsor goodies.",
+                tracks: ["24-Hr Hackathon", "Competitive Programming", "Cybersecurity CTF", "Robotics & Embedded"],
+                notes: "Check individual event rulebooks for team size limits (1 for CP, 2–4 for Hackathon)."
+            },
+            {
+                id: 10,
+                title: "HackNUthon 7.0 — CSI Nirma Hackathon",
+                host: "Computer Society of India (CSI) Student Branch, Nirma University",
+                venue: "Nirma University Campus, SG Highway, Ahmedabad",
+                eventDate: "Feb 20–21, 2027",
+                monthTag: "Feb 2027",
+                calStart: "20270220",
+                calEnd: "20270222",
+                deadlineDisplay: "Feb 12, 2027 (11:59 PM IST)",
+                deadlineISO: "2027-02-12T23:59:59+05:30",
+                category: "Hackathon",
+                audience: "Undergraduate Computer / IT Students (Teams of 2–4)",
+                fee: "Free for Selected Teams",
+                shortSummary: "One of Gujarat's longest-running student-led 36-hour hackathons fostering rapid full-stack prototyping, Web3, and AI applications.",
+                description: "Organized by CSI Nirma University, HackNUthon 7.0 provides an energetic collaborative environment with continuous code reviews, mentor guidance, and live product demos.",
+                prizes: "₹1,00,000+ cash prizes, best UI/UX award, best first-year hack, and cloud credits.",
+                tracks: ["Web & Mobile Full-Stack", "Applied AI & Agents", "Web3 & Decentralized Apps", "Social Impact Tech"],
+                notes: "GitHub repository must be initialized during the hackathon window; pre-built projects are disqualified."
+            },
+            {
+                id: 18,
+                title: "DAIICT Synapse 2027 — Algorithmic Coding & App Dev Showcase",
+                host: "Synapse Festival Committee & Programming Club, DA-IICT",
+                venue: "DA-IICT Campus, Gandhinagar–Ahmedabad Corridor",
+                eventDate: "Mar 5–7, 2027 (Early March 2027)",
+                monthTag: "Mar 2027",
+                calStart: "20270305",
+                calEnd: "20270308",
+                deadlineDisplay: "Feb 26, 2027 (11:59 PM IST)",
+                deadlineISO: "2027-02-26T23:59:59+05:30",
+                category: "Tech Fest / Expo",
+                audience: "Undergraduate CS/IT/ICT Students across Gujarat (Solo & Teams of 2–3)",
+                fee: "Nominal Event Pass",
+                shortSummary: "Annual flagship technical & cultural festival featuring ICPC-style algorithmic coding contests, app development sprints, and cybersecurity challenges.",
+                description: "Students from Ahmedabad and Gandhinagar colleges compete in multi-round algorithmic programming, UI/UX designathons, and live software architecture demos.",
+                prizes: "₹1,50,000+ across coding, app dev, and gaming/tech tracks + national merit certificates.",
+                tracks: ["Algorithmic Coding (ICPC Style)", "App Dev Showcase", "UI/UX Designathon", "Cybersecurity & OSINT"],
+                notes: "Early March flagship event—ideal warm-up before GTU Central Techfest."
+            },
+            {
+                id: 17,
+                title: "GTU Central Techfest 2027 — Computer & IT Track",
+                host: "Gujarat Technological University (GTU)",
+                venue: "GTU Chandkheda Campus, Ahmedabad",
+                eventDate: "Mar 18–19, 2027 (Mid-March 2027)",
+                monthTag: "Mar 2027",
+                calStart: "20270318",
+                calEnd: "20270320",
+                deadlineDisplay: "Mar 8, 2027 (11:59 PM IST)",
+                deadlineISO: "2027-03-08T23:59:59+05:30",
+                category: "Tech Fest / Expo",
+                audience: "All GTU Affiliated Engineering & Diploma Colleges (Teams of 2–4)",
+                fee: "Institutional / Student Nominal Fee",
+                shortSummary: "State-wide flagship university techfest hosted at GTU Chandkheda featuring Software Hackathon, Code-Relay, Debugging, and Project Expo.",
+                description: "Brings together thousands of computer and IT students from affiliated institutes across Gujarat to showcase working semester projects and compete in live coding events.",
+                prizes: "GTU State Championship trophies, cash awards, and SSIP innovation grant referrals.",
+                tracks: ["GTU Software Hackathon", "Code-Relay & Debugging", "Working Project Expo", "AI & Cloud Challenge"],
+                notes: "Mandatory college bonafide/ID required. Reach out to Prof. Priyen Patel for departmental team endorsement."
+            }
+        ];
+
+
+        // (settings live in the CONFIGURATION block at the top of this script)
+        const BUILTIN_EVENTS = eventsData.slice();
+
+        const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+        function parseYMD(s) {
+            s = String(s || '').trim();
+            let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+            const t = Date.parse(s);
+            if (isNaN(t)) return null;
+            const d = new Date(t);
+            return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+        }
+        const pad2 = n => String(n).padStart(2, '0');
+        const ymd8 = d => `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}`;
+
+        function formatEventDate(s, e) {
+            const sm = MONTHS[s.getUTCMonth()], em = MONTHS[e.getUTCMonth()];
+            const sd = s.getUTCDate(), ed = e.getUTCDate(), sy = s.getUTCFullYear(), ey = e.getUTCFullYear();
+            if (s.getTime() === e.getTime()) return `${sm} ${sd}, ${sy}`;
+            if (sy === ey && s.getUTCMonth() === e.getUTCMonth()) return `${sm} ${sd}\u2013${ed}, ${sy}`;
+            if (sy === ey) return `${sm} ${sd} \u2013 ${em} ${ed}, ${sy}`;
+            return `${sm} ${sd}, ${sy} \u2013 ${em} ${ed}, ${ey}`;
+        }
+
+        function hashId(str) {
+            let h = 0;
+            for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+            return 1000 + Math.abs(h);
+        }
+
+        // Minimal CSV parser (quotes, commas and newlines inside cells)
+        function parseCSV(text) {
+            const rows = []; let row = [], cell = '', q = false;
+            text = text.replace(/^\uFEFF/, '');
+            for (let i = 0; i < text.length; i++) {
+                const c = text[i];
+                if (q) {
+                    if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+                    else cell += c;
+                } else if (c === '"') q = true;
+                else if (c === ',') { row.push(cell); cell = ''; }
+                else if (c === '\n' || c === '\r') {
+                    if (c === '\r' && text[i + 1] === '\n') i++;
+                    row.push(cell); cell = ''; rows.push(row); row = [];
+                } else cell += c;
+            }
+            if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+            return rows.filter(r => r.some(x => String(x).trim() !== ''));
+        }
+
+        // One sheet row -> one event object in the shape the board already uses.
+        // Header names are matched loosely ("Event Start" = eventStart = event_start).
+        function rowToEvent(raw) {
+            const r = {};
+            Object.keys(raw).forEach(k => { r[k.toLowerCase().replace(/[^a-z0-9]/g, '')] = raw[k]; });
+            const g = k => (r[k] == null ? '' : String(r[k]).trim());
+
+            const title = g('title');
+            const start = parseYMD(g('eventstart'));
+            if (!title || !start) return null;                       // incomplete rows are skipped
+            const end = parseYMD(g('eventend')) || start;
+
+            let deadlineISO = g('deadline');
+            if (!deadlineISO) return null;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(deadlineISO)) deadlineISO += 'T23:59:59+05:30';
+            else if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/.test(deadlineISO)) deadlineISO = deadlineISO.replace(' ', 'T') + ':00+05:30';
+            const dl = new Date(deadlineISO);
+            if (isNaN(dl)) return null;
+
+            const dlDay = new Date(Date.UTC(dl.getUTCFullYear(), dl.getUTCMonth(), dl.getUTCDate()));
+            const ist = new Date(dl.getTime() + 330 * 60000);        // show deadline in IST
+            const hh = ist.getUTCHours(), mm = ist.getUTCMinutes();
+            const h12 = ((hh + 11) % 12) + 1;
+            const deadlineDisplay = `${MONTHS[ist.getUTCMonth()]} ${ist.getUTCDate()}, ${ist.getUTCFullYear()} (${pad2(h12)}:${pad2(mm)} ${hh >= 12 ? 'PM' : 'AM'} IST)`;
+
+            const endExclusive = new Date(end.getTime() + 86400000);
+            const idNum = Number(g('id'));
+            const summary = g('summary') || g('shortsummary') || g('description');
+
+            return {
+                id: Number.isFinite(idNum) && idNum > 0 ? idNum : hashId(title + g('eventstart')),
+                title,
+                host: g('host') || 'Organiser to be confirmed',
+                venue: g('venue') || 'Venue to be confirmed',
+                eventDate: g('eventdatetext') || formatEventDate(start, end),
+                monthTag: `${MONTHS[start.getUTCMonth()]} ${start.getUTCFullYear()}`,
+                calStart: ymd8(start),
+                calEnd: ymd8(endExclusive),
+                deadlineDisplay,
+                deadlineISO,
+                category: g('category') || 'Meetup',
+                audience: g('audience') || 'Students & Developers',
+                fee: g('fee') || 'Check official page',
+                shortSummary: summary,
+                description: g('description') || summary,
+                prizes: g('prizes') || 'Refer to the official event page.',
+                tracks: g('tracks') ? g('tracks').split(/[,;|]/).map(t => t.trim()).filter(Boolean) : [],
+                notes: g('notes') || ''
+            };
+        }
+
+        function parseFeed(text) {
+            text = text.trim();
+            let objs;
+            if (text[0] === '[' || text[0] === '{') {                 // JSON from the Apps Script web app
+                const j = JSON.parse(text);
+                objs = Array.isArray(j) ? j : (j.events || []);
+            } else {                                                   // CSV from "Publish to web"
+                const rows = parseCSV(text);
+                if (rows.length < 2) return [];
+                const head = rows[0].map(h => h.trim());
+                objs = rows.slice(1).map(cells => {
+                    const o = {}; head.forEach((h, i) => { o[h] = cells[i]; }); return o;
+                });
+            }
+            const hasStatus = objs.some(o => Object.keys(o).some(k => k.toLowerCase() === 'status'));
+            return objs
+                .filter(o => {
+                    if (!hasStatus) return true;
+                    const key = Object.keys(o).find(k => k.toLowerCase() === 'status');
+                    return String(o[key] || '').trim().toLowerCase() === 'published';
+                })
+                .map(rowToEvent)
+                .filter(Boolean);
+        }
+
+        function setSyncChip(kind, text) {
+            const el = document.getElementById('syncChip');
+            if (!el) return;
+            const styles = {
+                live:    'bg-emeraldBg border-emeraldBorder text-emeraldInk',
+                cached:  'bg-amber-50 border-amber-300 text-amber-800',
+                builtin: 'bg-white border-slateBorder text-slateMuted'
+            };
+            el.className = 'px-2.5 py-1 border rounded-md font-semibold ' + (styles[kind] || styles.builtin);
+            el.textContent = text;
+        }
+
+        function buildMonthTabs() {
+            const box = document.getElementById('monthTabs');
+            if (!box) return;
+            const key = t => { const [m, y] = t.split(' '); return (+y) * 12 + MONTHS.indexOf(m); };
+            const tags = [...new Set(eventsData.map(e => e.monthTag))].filter(Boolean).sort((a, b) => key(a) - key(b));
+            if (activeMonth !== 'all' && !tags.includes(activeMonth)) activeMonth = 'all';
+            const on = 'active bg-tealAccent text-white border-tealAccent';
+            const off = 'bg-surfaceLight text-slateDeep border-slateBorder hover:border-slateDeep';
+            const btn = (v, label) => `<button data-month="${escapeHTML(v)}" class="month-tab ${activeMonth === v ? on : off} min-h-[38px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider rounded-lg border transition-colors cursor-pointer shrink-0">${escapeHTML(label)}</button>`;
+            box.innerHTML = btn('all', 'All Months') + tags.map(t => btn(t, t)).join('');
+        }
+
+        function applyLiveEvents(list) {
+            eventsData = list;
+            buildMonthTabs();
+            renderNoticeBoard();
+        }
+
+        function timeLabel(ts) {
+            return new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        async function syncLiveEvents() {
+            if (!LIVE_FEED_URL) { setSyncChip('builtin', 'Built-in data'); return; }
+            try {
+                const res = await fetch(LIVE_FEED_URL, { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const list = parseFeed(await res.text());
+                if (!list.length) throw new Error('No published events in feed');
+                applyLiveEvents(list);
+                const now = Date.now();
+                try { localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify({ t: now, events: list })); } catch (e) {}
+                setSyncChip('live', '\u25CF Live \u00B7 synced ' + timeLabel(now));
+            } catch (err) {
+                console.warn('Live feed unavailable:', err);
+                if (eventsData === BUILTIN_EVENTS) setSyncChip('builtin', 'Offline \u00B7 built-in data');
+                else setSyncChip('cached', 'Offline \u00B7 showing last saved copy');
+            }
+        }
+
+        function startLiveSync() {
+            if (!LIVE_FEED_URL) { setSyncChip('builtin', 'Built-in data'); return; }
+            try {                                                      // paint last good copy instantly
+                const c = JSON.parse(localStorage.getItem(LIVE_CACHE_KEY) || 'null');
+                if (c && Array.isArray(c.events) && c.events.length) {
+                    applyLiveEvents(c.events);
+                    setSyncChip('cached', 'Saved copy from ' + timeLabel(c.t) + ' \u00B7 refreshing\u2026');
+                }
+            } catch (e) {}
+            syncLiveEvents();
+            setInterval(syncLiveEvents, LIVE_REFRESH_MS);
+        }
+
+        // State Variables
+        let activeMonth = 'all';
+        let activeFilter = 'all';
+        let searchQuery = '';
+        let currentOpenedEvent = null;
+        let simulatedNow = null; // null means use real live clock (`new Date()`)
+        let viewMode = 'cards'; // 'cards' or 'agenda'
+        let closingSoonDismissed = false;
+        const SAVED_KEY = 'eb-saved-events-v1';
+        let savedEventIds = loadSavedIds();
+
+        function loadSavedIds() {
+            try {
+                const raw = localStorage.getItem(SAVED_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function toggleSaveEvent(id, evt) {
+            if (evt) evt.stopPropagation();
+            const idx = savedEventIds.indexOf(id);
+            if (idx === -1) {
+                savedEventIds.push(id);
+                showToast('Event bookmarked to Saved list.');
+            } else {
+                savedEventIds.splice(idx, 1);
+                showToast('Removed from Saved list.');
+            }
+            try {
+                localStorage.setItem(SAVED_KEY, JSON.stringify(savedEventIds));
+            } catch (e) {}
+            renderNoticeBoard();
+        }
+
+        function setViewMode(mode) {
+            viewMode = mode === 'agenda' ? 'agenda' : 'cards';
+            const cardsBtn = document.getElementById('viewCardsBtn');
+            const agendaBtn = document.getElementById('viewAgendaBtn');
+            if (viewMode === 'cards') {
+                cardsBtn.className = 'px-2.5 py-1 rounded-md bg-slateDeep text-white font-semibold cursor-pointer transition-colors';
+                agendaBtn.className = 'px-2.5 py-1 rounded-md text-slateMuted hover:text-slateDeep font-semibold cursor-pointer transition-colors';
+            } else {
+                agendaBtn.className = 'px-2.5 py-1 rounded-md bg-slateDeep text-white font-semibold cursor-pointer transition-colors';
+                cardsBtn.className = 'px-2.5 py-1 rounded-md text-slateMuted hover:text-slateDeep font-semibold cursor-pointer transition-colors';
+            }
+            renderNoticeBoard();
+        }
+
+        function dismissClosingSoon() {
+            closingSoonDismissed = true;
+            document.getElementById('closingSoonBanner').classList.add('hidden');
+        }
+
+        /**
+         * Initialize Notice Board on DOMContentLoaded
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            updateClockDisplay();
+            buildMonthTabs();
+            renderNoticeBoard();
+            startLiveSync();
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && LIVE_FEED_URL) syncLiveEvents();
+            });
+
+            // Automatically re-evaluate Open/Closed status & countdown every second in live mode
+            setInterval(() => {
+                if (!simulatedNow) {
+                    updateClockDisplay();
+                    renderNoticeBoard();
+                }
+            }, 1000);
+        });
+
+        /**
+         * Returns active reference Date object (`new Date()` or simulated coordinator date)
+         */
+        function getReferenceDate() {
+            return simulatedNow ? new Date(simulatedNow) : new Date();
+        }
+
+        /**
+         * Computes whether an event is OPEN or CLOSED by comparing reference date against `deadlineISO`
+         */
+        function isEventOpen(eventObj) {
+            const now = getReferenceDate();
+            const deadline = new Date(eventObj.deadlineISO);
+            return now.getTime() <= deadline.getTime();
+        }
+
+        /**
+         * Returns a clean countdown label (e.g., "Closes in 1d 7h" or "Closes in 4h 20m") for OPEN events
+         */
+        function getCountdownLabel(eventObj) {
+            const now = getReferenceDate();
+            const deadline = new Date(eventObj.deadlineISO);
+            const diffMs = deadline.getTime() - now.getTime();
+            if (diffMs <= 0) return 'Closed';
+
+            const totalMinutes = Math.floor(diffMs / 60000);
+            const days = Math.floor(totalMinutes / (60 * 24));
+            const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+            const mins = totalMinutes % 60;
+
+            if (days > 0) return `Closes in ${days}d ${hours}h`;
+            if (hours > 0) return `Closes in ${hours}h ${mins}m`;
+            return `Closes in ${Math.max(1, mins)}m`;
+        }
+
+        /**
+         * Updates the top header clock indicator in Asia/Kolkata (IST) timezone
+         */
+        function updateClockDisplay() {
+            const now = getReferenceDate();
+            const datePart = now.toLocaleDateString('en-IN', {
+                timeZone: 'Asia/Kolkata',
+                weekday: 'short',
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+            const timePart = now.toLocaleTimeString('en-IN', {
+                timeZone: 'Asia/Kolkata',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+            }).toUpperCase();
+            const prefix = simulatedNow ? 'Simulated IST: ' : 'Live IST: ';
+            document.getElementById('liveClockDisplay').textContent = `${prefix}${datePart}, ${timePart}`;
+        }
+
+        /**
+         * Handles changes in the Status Clock dropdown
+         */
+        function handleDateSimulationChange() {
+            const val = document.getElementById('dateSimSelect').value;
+            simulatedNow = (val === 'live') ? null : val;
+            updateClockDisplay();
+            renderNoticeBoard();
+            showToast(val === 'live' ? 'Switched to real-time live clock.' : 'Previewing auto-closed statuses for selected date.');
+        }
+
+        /**
+         * Setup Month Tabs, Category/Status Filter Tabs, Search Input & Modal Listeners
+         */
+        function setupEventListeners() {
+            // Month Tabs (generated dynamically, so use event delegation)
+            document.getElementById('monthTabs').addEventListener('click', ev => {
+                const tab = ev.target.closest('.month-tab');
+                if (!tab) return;
+                activeMonth = tab.getAttribute('data-month');
+                buildMonthTabs();
+                renderNoticeBoard();
+            });
+
+            // Status / Category Filter Tabs
+            const tabs = document.querySelectorAll('.filter-tab');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    tabs.forEach(t => {
+                        t.classList.remove('active', 'bg-slateDeep', 'text-white', 'border-slateDeep');
+                        const f = t.getAttribute('data-filter');
+                        if (f === 'open') {
+                            t.classList.add('bg-emeraldBg', 'text-emeraldInk', 'border-emeraldBorder');
+                        } else if (f === 'saved') {
+                            t.classList.add('bg-amberBg', 'text-amberInk', 'border-amberBorder');
+                        } else if (f === 'closed') {
+                            t.classList.add('bg-crimsonBg', 'text-crimsonInk', 'border-crimsonBorder');
+                        } else {
+                            t.classList.add('bg-surfaceLight', 'text-slateDeep', 'border-slateBorder');
+                        }
+                    });
+
+                    tab.classList.add('active', 'bg-slateDeep', 'text-white', 'border-slateDeep');
+                    tab.classList.remove('bg-surfaceLight', 'bg-emeraldBg', 'bg-amberBg', 'bg-crimsonBg', 'text-slateDeep', 'text-emeraldInk', 'text-amberInk', 'text-crimsonInk', 'border-slateBorder', 'border-emeraldBorder', 'border-amberBorder', 'border-crimsonBorder');
+
+                    activeFilter = tab.getAttribute('data-filter');
+                    renderNoticeBoard();
+                });
+            });
+
+            // Search bar listener
+            const searchInput = document.getElementById('searchInput');
+            const clearBtn = document.getElementById('clearSearchBtn');
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value.trim().toLowerCase();
+                clearBtn.classList.toggle('hidden', searchQuery.length === 0);
+                renderNoticeBoard();
+            });
+
+            // Escape key closes modal
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeEventModal();
+            });
+
+            // Backdrop click closes modal
+            document.getElementById('eventModal').addEventListener('click', (e) => {
+                if (e.target.id === 'eventModal') closeEventModal();
+            });
+        }
+
+        function clearSearch() {
+            const searchInput = document.getElementById('searchInput');
+            searchInput.value = '';
+            searchQuery = '';
+            document.getElementById('clearSearchBtn').classList.add('hidden');
+            renderNoticeBoard();
+        }
+
+        function resetAllFilters() {
+            clearSearch();
+            const allMonthBtn = document.querySelector('.month-tab[data-month="all"]');
+            if (allMonthBtn) allMonthBtn.click();
+            const allTab = document.querySelector('.filter-tab[data-filter="all"]');
+            if (allTab) allTab.click();
+        }
+
+        /**
+         * Extracts concise Team Size & Entry Fee tags for quick scanning on cards
+         */
+        function getQuickPills(ev) {
+            const teamMatch = ev.audience.match(/\(([^)]+)\)/);
+            const teamTag = teamMatch ? teamMatch[1] : 'Open Eligibility';
+            const feeTag = ev.fee.toLowerCase().includes('free') ? 'Free Entry' : ev.fee;
+            return { teamTag, feeTag };
+        }
+
+        /**
+         * Updates the urgent "Closing Soon (<= 72h)" top strip
+         */
+        function updateClosingSoonBanner() {
+            const banner = document.getElementById('closingSoonBanner');
+            const linksBox = document.getElementById('closingSoonLinks');
+            if (closingSoonDismissed) {
+                banner.classList.add('hidden');
+                return;
+            }
+            const nowMs = getReferenceDate().getTime();
+            const seventyTwoHrsMs = 72 * 60 * 60 * 1000;
+            const urgent = eventsData
+                .filter(ev => {
+                    const diff = new Date(ev.deadlineISO).getTime() - nowMs;
+                    return diff > 0 && diff <= seventyTwoHrsMs;
+                })
+                .sort((a, b) => new Date(a.deadlineISO) - new Date(b.deadlineISO));
+
+            if (urgent.length === 0) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            linksBox.innerHTML = urgent.map((ev, i) => `
+                <button onclick="openEventModal(${ev.id})" class="underline font-semibold hover:text-slateDeep cursor-pointer text-left">
+                    ${escapeHTML(ev.title)} (${escapeHTML(getCountdownLabel(ev))})
+                </button>${i < urgent.length - 1 ? '<span class="text-amberInk/50">&bull;</span>' : ''}
+            `).join('');
+            banner.classList.remove('hidden');
+        }
+
+        /**
+         * Renders the Notice Board Cards or Agenda Table with Automatic OPEN / CLOSED Status Badges
+         */
+        function renderNoticeBoard() {
+            const grid = document.getElementById('eventsGrid');
+            const agendaContainer = document.getElementById('agendaContainer');
+            const agendaBody = document.getElementById('agendaTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const resultsIndicator = document.getElementById('resultsIndicator');
+            const directoryHeading = document.getElementById('directoryHeading');
+
+            updateClosingSoonBanner();
+
+            // Compute live Open/Closed counts across all 18 events
+            let openTotal = 0;
+            let closedTotal = 0;
+            eventsData.forEach(ev => {
+                if (isEventOpen(ev)) openTotal++;
+                else closedTotal++;
+            });
+
+            document.getElementById('totalCount').textContent = eventsData.length;
+            document.getElementById('openCount').textContent = openTotal;
+            document.getElementById('closedCount').textContent = closedTotal;
+            document.getElementById('savedCountBadge').textContent = savedEventIds.length;
+
+            // Filter dataset by Month, Status/Category/Saved, and Search Query
+            const filtered = eventsData.filter(ev => {
+                const openStatus = isEventOpen(ev);
+
+                let matchesMonth = true;
+                if (activeMonth !== 'all') {
+                    matchesMonth = ev.monthTag === activeMonth;
+                }
+
+                let matchesFilter = true;
+                if (activeFilter === 'open') {
+                    matchesFilter = openStatus;
+                } else if (activeFilter === 'saved') {
+                    matchesFilter = savedEventIds.includes(ev.id);
+                } else if (activeFilter === 'closed') {
+                    matchesFilter = !openStatus;
+                } else if (activeFilter !== 'all') {
+                    matchesFilter = ev.category === activeFilter;
+                }
+
+                let matchesSearch = true;
+                if (searchQuery !== '') {
+                    const searchable = [
+                        ev.title,
+                        ev.host,
+                        ev.venue,
+                        ev.category,
+                        ev.monthTag,
+                        ev.audience,
+                        ev.shortSummary,
+                        ev.tracks.join(' ')
+                    ].join(' ').toLowerCase();
+                    matchesSearch = searchable.includes(searchQuery);
+                }
+
+                return matchesMonth && matchesFilter && matchesSearch;
+            });
+
+            // Sort: Open notices first (chronologically by deadline), followed by Closed notices
+            filtered.sort((a, b) => {
+                const aOpen = isEventOpen(a);
+                const bOpen = isEventOpen(b);
+                if (aOpen !== bOpen) return aOpen ? -1 : 1;
+                return new Date(a.deadlineISO) - new Date(b.deadlineISO);
+            });
+
+            // Heading text
+            const headingMap = {
+                'all': 'All Event Listings',
+                'open': 'Open for Registration',
+                'saved': 'Saved Shortlist',
+                'closed': 'Closed Registrations',
+                'Hackathon': 'Hackathons & Coding Sprints',
+                'Meetup': 'Developer Meetups & Workshops',
+                'Tech Fest / Expo': 'Tech Fests & Innovation Expos',
+                'Conference': 'Conferences & Symposia'
+            };
+            const monthSuffix = activeMonth !== 'all' ? ` — ${activeMonth}` : '';
+            directoryHeading.textContent = (headingMap[activeFilter] || 'Event Listings') + monthSuffix;
+            resultsIndicator.textContent = `${filtered.length} of ${eventsData.length} events`;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                grid.classList.add('hidden');
+                agendaContainer.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            if (viewMode === 'agenda') {
+                grid.classList.add('hidden');
+                agendaContainer.classList.remove('hidden');
+                agendaBody.innerHTML = filtered.map(ev => {
+                    const open = isEventOpen(ev);
+                    const isSaved = savedEventIds.includes(ev.id);
+                    const pill = open
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] font-mono font-bold bg-emeraldBg text-emeraldInk border border-emeraldBorder rounded-md">OPEN</span>`
+                        : `<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] font-mono font-bold bg-crimsonBg text-crimsonInk border border-crimsonBorder rounded-md">CLOSED</span>`;
+                    return `
+                        <tr class="hover:bg-surfaceLight transition-colors">
+                            <td class="py-3 px-4 whitespace-nowrap align-top">${pill}</td>
+                            <td class="py-3 px-4 align-top">
+                                <button onclick="openEventModal(${ev.id})" class="text-left font-display font-bold text-slateDeep hover:text-tealAccent cursor-pointer">
+                                    ${escapeHTML(ev.title)}
+                                </button>
+                                <div class="font-mono text-[11px] text-slateMuted mt-0.5">${escapeHTML(ev.host)} &bull; ${escapeHTML(ev.category)}</div>
+                            </td>
+                            <td class="py-3 px-4 font-mono text-xs text-slateDeep whitespace-nowrap align-top">${escapeHTML(ev.eventDate)}</td>
+                            <td class="py-3 px-4 font-mono text-xs ${open ? 'text-emeraldInk font-semibold' : 'text-crimsonInk line-through'} whitespace-nowrap align-top">${escapeHTML(ev.deadlineDisplay)}</td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap align-top">
+                                <button onclick="toggleSaveEvent(${ev.id}, event)" class="no-print px-2 py-1 mr-1 rounded-md border ${isSaved ? 'bg-amberBg border-amberBorder text-amberInk' : 'bg-white border-slateBorder text-slateMuted'} font-mono text-xs cursor-pointer" title="Bookmark event">
+                                    ${isSaved ? '&#9733;' : '&#9734;'}
+                                </button>
+                                <button onclick="openEventModal(${ev.id})" class="no-print px-2.5 py-1 bg-slateDeep hover:bg-tealAccent text-white font-mono text-[11px] uppercase rounded-md cursor-pointer">
+                                    Details
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+                return;
+            }
+
+            agendaContainer.classList.add('hidden');
+            grid.classList.remove('hidden');
+
+            grid.innerHTML = filtered.map(ev => {
+                const open = isEventOpen(ev);
+                const isSaved = savedEventIds.includes(ev.id);
+                const countdown = open ? getCountdownLabel(ev) : '';
+                const { teamTag, feeTag } = getQuickPills(ev);
+
+                // Automatic Status Badge + Live Countdown Pill
+                const statusBadge = open
+                    ? `<div class="flex flex-wrap items-center gap-1.5">
+                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono uppercase tracking-wider font-bold bg-emeraldBg text-emeraldInk border border-emeraldBorder rounded-md">
+                           <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+                           OPEN
+                         </span>
+                         <span class="px-2 py-1 text-[10.5px] font-mono font-semibold bg-amberBg text-amberInk border border-amberBorder rounded-md">
+                           ${escapeHTML(countdown)}
+                         </span>
+                       </div>`
+                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono uppercase tracking-wider font-bold bg-crimsonBg text-crimsonInk border border-crimsonBorder rounded-md">
+                         <span class="w-1.5 h-1.5 rounded-full bg-crimsonInk"></span>
+                         CLOSED
+                       </span>`;
+
+                const cardStyle = open
+                    ? 'bg-white border-slateBorder hover:border-tealAccent hover:shadow-cardHover'
+                    : 'bg-slate-100/95 border-slateBorder/90 opacity-90 hover:opacity-100';
+
+                return `
+                    <article class="${cardStyle} border rounded-2xl p-5 flex flex-col justify-between transition-all shadow-card">
+                        <div>
+                            <!-- Top Row: Auto Status Badge, Category Tag & Bookmark Star -->
+                            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                                ${statusBadge}
+                                <div class="flex items-center gap-1.5">
+                                    <span class="px-2.5 py-1 bg-slateDeep/5 border border-slateDeep/15 text-slateDeep font-mono text-[10.5px] uppercase tracking-wider rounded-md font-semibold">
+                                        ${escapeHTML(ev.category)}
+                                    </span>
+                                    <button onclick="toggleSaveEvent(${ev.id}, event)" class="no-print w-8 h-8 flex items-center justify-center rounded-lg border ${isSaved ? 'bg-amberBg border-amberBorder text-amberInk' : 'bg-surfaceLight border-slateBorder text-slateMuted hover:text-slateDeep'} transition-colors cursor-pointer" title="${isSaved ? 'Remove from Saved' : 'Save to Shortlist'}" aria-label="Bookmark event">
+                                        ${isSaved ? '&#9733;' : '&#9734;'}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Event Title -->
+                            <h4 class="font-display text-lg font-extrabold text-slateDeep leading-snug mb-1.5">
+                                <button onclick="openEventModal(${ev.id})" class="text-left hover:text-tealAccent transition-colors cursor-pointer focus:outline-none">
+                                    ${escapeHTML(ev.title)}
+                                </button>
+                            </h4>
+
+                            <!-- Host & Venue -->
+                            <p class="font-mono text-[11.5px] text-tealAccent font-semibold mb-2.5">
+                                ${escapeHTML(ev.host)} &bull; <span class="text-slateMuted font-normal">${escapeHTML(ev.venue)}</span>
+                            </p>
+
+                            <!-- Quick Scan Pills: Team Size & Entry Fee -->
+                            <div class="flex flex-wrap items-center gap-1.5 mb-3 font-mono text-[10.5px]">
+                                <span class="px-2 py-0.5 bg-tealSoft/60 text-tealAccent font-semibold rounded-md">${escapeHTML(teamTag)}</span>
+                                <span class="px-2 py-0.5 bg-surfaceLight border border-slateBorder text-slateMuted rounded-md">${escapeHTML(feeTag)}</span>
+                            </div>
+
+                            <!-- Structured Date & Deadline Box -->
+                            <div class="bg-surfaceLight border border-slateBorder rounded-xl p-3 mb-3.5 font-mono text-[11.5px] space-y-1.5">
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-slateMuted">Event Date:</span>
+                                    <span class="text-slateDeep font-semibold text-right">${escapeHTML(ev.eventDate)}</span>
+                                </div>
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-slateMuted">Reg. Deadline:</span>
+                                    <span class="${open ? 'text-emeraldInk font-bold' : 'text-crimsonInk line-through'} text-right">${escapeHTML(ev.deadlineDisplay)}</span>
+                                </div>
+                            </div>
+
+                            <!-- Short Summary -->
+                            <p class="text-xs sm:text-sm text-slateMuted leading-relaxed mb-4">
+                                ${escapeHTML(ev.shortSummary)}
+                            </p>
+                        </div>
+
+                        <!-- Action Footer (44px+ touch target) -->
+                        <div class="no-print pt-3 border-t border-slateBorder flex items-center justify-between gap-2">
+                            <a href="${buildGoogleSearchUrl(ev)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] px-3 py-2 border border-slateBorder bg-surfaceLight hover:border-tealAccent hover:text-tealAccent text-slateDeep font-mono text-[11px] uppercase tracking-wider font-semibold transition-colors rounded-xl inline-flex items-center gap-1" title="Search official registration portal on Google">
+                                Official Site &#8599;
+                            </a>
+                            <button onclick="openEventModal(${ev.id})" class="shrink-0 min-h-[42px] px-3.5 py-2 bg-slateDeep hover:bg-tealAccent text-white font-mono text-[11px] uppercase tracking-wider font-semibold transition-colors rounded-xl cursor-pointer">
+                                Event Details &rarr;
+                            </button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Builds a targeted Google Search URL so students can reliably find the official event portal
+         */
+        function buildGoogleSearchUrl(ev) {
+            const query = encodeURIComponent(`${ev.title} ${ev.host} registration`);
+            return `https://www.google.com/search?q=${query}`;
+        }
+
+        /**
+         * Builds a pre-filled WhatsApp share link for student groups
+         */
+        function buildWhatsAppShareUrl(ev) {
+            const statusText = isEventOpen(ev) ? 'OPEN' : 'CLOSED';
+            const msg = `*${ev.title}* [${statusText}]\n📅 Date: ${ev.eventDate}\n⏳ Deadline: ${ev.deadlineDisplay}\n📍 Venue: ${ev.venue}\n👥 Eligibility: ${ev.audience}\n\nFor team formation or guidance, consult Prof. Priyen Patel.`;
+            return `https://wa.me/?text=${encodeURIComponent(msg)}`;
+        }
+
+        /**
+         * Builds a pre-filled Google Calendar Event URL for the opened event
+         */
+        function buildGoogleCalendarUrl(ev) {
+            const title = encodeURIComponent(ev.title);
+            const dates = `${ev.calStart}/${ev.calEnd}`;
+            const location = encodeURIComponent(ev.venue);
+            const details = encodeURIComponent(
+                `${ev.shortSummary}\n\nRegistration Deadline: ${ev.deadlineDisplay}\nEligibility: ${ev.audience}\nFaculty Guidance: Prof. Priyen Patel (Assistant Professor, Computer Engineering & IT)`
+            );
+            return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&location=${location}&details=${details}`;
+        }
+
+        /**
+         * Opens the Event Brief & Participation Guide Modal
+         */
+        function openEventModal(id) {
+            const ev = eventsData.find(item => item.id === id);
+            if (!ev) return;
+            currentOpenedEvent = ev;
+
+            const open = isEventOpen(ev);
+            const countdown = open ? getCountdownLabel(ev) : '';
+            const badgeHtml = open
+                ? `<span class="px-2.5 py-1 text-xs font-mono uppercase tracking-wider font-bold bg-emeraldBg text-emeraldInk border border-emeraldBorder rounded-md">STATUS: OPEN</span>
+                   <span class="px-2.5 py-1 text-xs font-mono font-semibold bg-amberBg text-amberInk border border-amberBorder rounded-md">${escapeHTML(countdown)}</span>`
+                : `<span class="px-2.5 py-1 text-xs font-mono uppercase tracking-wider font-bold bg-crimsonBg text-crimsonInk border border-crimsonBorder rounded-md">STATUS: CLOSED</span>`;
+
+            document.getElementById('modalCategoryTag').textContent = `${ev.category} • ${ev.monthTag}`;
+            document.getElementById('modalBadgeContainer').innerHTML = `${badgeHtml} <span class="font-mono text-xs text-slateMuted font-medium">${escapeHTML(ev.fee)}</span>`;
+            document.getElementById('modalTitle').textContent = ev.title;
+            document.getElementById('modalDate').textContent = ev.eventDate;
+            document.getElementById('modalDeadlineText').textContent = ev.deadlineDisplay;
+            document.getElementById('modalVenue').textContent = `${ev.host} — ${ev.venue}`;
+            document.getElementById('modalAudience').textContent = ev.audience;
+            document.getElementById('modalDescription').textContent = ev.description;
+            document.getElementById('modalPrizes').textContent = ev.prizes;
+            document.getElementById('modalNotes').textContent = ev.notes;
+
+            document.getElementById('officialSearchBtn').href = buildGoogleSearchUrl(ev);
+            document.getElementById('googleCalBtn').href = buildGoogleCalendarUrl(ev);
+            document.getElementById('whatsappShareBtn').href = buildWhatsAppShareUrl(ev);
+
+            document.getElementById('modalTracks').innerHTML = ev.tracks.map(t => 
+                `<span class="px-2.5 py-1 bg-surfaceLight border border-slateBorder font-mono text-xs text-slateDeep font-medium rounded-md">${escapeHTML(t)}</span>`
+            ).join('');
+
+            const modal = document.getElementById('eventModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeEventModal() {
+            const modal = document.getElementById('eventModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.style.overflow = '';
+        }
+
+        /**
+         * Copies Event Brief to Clipboard (iFrame/Google Sites safe via execCommand)
+         */
+        function copyEventSummary() {
+            if (!currentOpenedEvent) return;
+            const ev = currentOpenedEvent;
+            const statusText = isEventOpen(ev) ? 'OPEN' : 'CLOSED';
+            const text = `[${statusText}] ${ev.title}\nHost: ${ev.host}\nVenue: ${ev.venue}\nEvent Date: ${ev.eventDate}\nRegistration Deadline: ${ev.deadlineDisplay}\nEligibility: ${ev.audience}\n\n${ev.shortSummary}\n\nFor guidance or team formation, contact Prof. Priyen Patel.`;
+            copyToClipboardFallback(text, 'Event brief copied to clipboard.');
+        }
+
+        function copyToClipboardFallback(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg);
+            } catch (err) {
+                showToast('Unable to copy automatically.');
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotice');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+    <button id="toTop" class="no-print w-10 h-10 rounded-full bg-slateDeep text-white shadow-cardHover font-mono text-lg cursor-pointer" aria-label="Back to top" onclick="window.scrollTo({top:0})">&uarr;</button>
+    <script>
+        window.addEventListener('scroll', () => {
+            const b = document.getElementById('toTop');
+            if (b) b.classList.toggle('show', window.scrollY > 600);
+        }, { passive: true });
+    </script>
+</body>
+</html>
