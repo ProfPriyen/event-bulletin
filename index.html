@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Live bulletin of hackathons, tech fests and conferences in Ahmedabad and Gujarat with registration deadlines.">
     <meta name="theme-color" content="#0f172a">
+    <meta property="og:title" content="Event Bulletin — Ahmedabad &amp; Gandhinagar 2026–2027">
+    <meta property="og:description" content="Live hackathons, tech fests and conferences with registration deadlines.">
+    <meta property="og:type" content="website">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%A2%3C/text%3E%3C/svg%3E">
     <title>Event Bulletin — Ahmedabad &amp; Gandhinagar • 2026–2027</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -107,6 +111,7 @@
 <body class="bg-gsites text-slateDeep font-sans antialiased selection:bg-slateDeep selection:text-white">
 
     <!-- Embed-Friendly Container (Optimized for Google Sites iframe, zero fixed viewport bars) -->
+    <noscript><p style="padding:16px;font-family:sans-serif">Please enable JavaScript to view the Event Bulletin.</p></noscript>
     <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-7">
 
         <!-- ===================================================================== -->
@@ -325,6 +330,19 @@
         </main>
 
         <!-- ===================================================================== -->
+        <!-- MENTOR NOTE                                                           -->
+        <!-- ===================================================================== -->
+        <section aria-label="Mentor note" class="mt-8 bg-white border border-slateBorder border-l-4 border-l-tealAccent rounded-2xl px-5 sm:px-8 py-6 shadow-card">
+            <blockquote class="text-sm sm:text-base text-slateMuted italic leading-relaxed">
+                &ldquo;Students are encouraged to reach out to the undersigned for any queries, team formation, idea validation, or participation guidance regarding these upcoming events, conferences, and hackathons.&rdquo;
+            </blockquote>
+            <p class="mt-4 text-right">
+                <span class="block font-display font-bold text-slateDeep text-base">&mdash; Prof. Priyen Patel</span>
+                <span class="block font-mono text-[11px] uppercase tracking-wider text-tealAccent font-semibold">Academic &amp; Innovation Mentor</span>
+            </p>
+        </section>
+
+        <!-- ===================================================================== -->
         <!-- EMBED-READY COMPACT FOOTER                                            -->
         <!-- ===================================================================== -->
         <footer class="site-footer mt-8 bg-white border border-slateBorder rounded-2xl px-5 py-4 shadow-card flex flex-col sm:flex-row justify-between items-center gap-3 text-xs font-mono text-slateMuted">
@@ -448,7 +466,7 @@
          * ===================================================================== */
         // Paste your Google Sheet "Publish to web" CSV link (or Apps Script /exec link) between the quotes.
         // Leave empty to run on the built-in events only.
-        const LIVE_FEED_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtgfrp8Jn5s3Om62iP_leqpRH9aT6KjtugYofm1VCJO44V0fm65aKRk0YG8U8HVtqx7YuQc7JS9nx-/pub?gid=1867028190&single=true&output=csv';            // <-- PASTE YOUR LINK HERE
+        const LIVE_FEED_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtgfrp8Jn5s3Om62iP_leqpRH9aT6KjtugYofm1VCJO44V0fm65aKRk0YG8U8HVtqx7YuQc7JS9nx-/pub?gid=1867028190&single=true&output=csv';
         const LIVE_REFRESH_MS = 10 * 60 * 1000;   // re-check the sheet every 10 minutes
         const LIVE_CACHE_KEY = 'eb-live-cache-v1';
     </script>
