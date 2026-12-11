@@ -68,11 +68,8 @@
         /* ---- UI polish ---- */
         html { scroll-behavior: smooth; }
         ::selection { background: #0f766e; color: #fff; }
-        article { animation: rise .45s cubic-bezier(.2,.7,.2,1) both; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+        article { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
         article:hover { transform: translateY(-3px); box-shadow: 0 12px 26px -4px rgba(15,23,42,.16), 0 4px 10px -2px rgba(15,23,42,.08); }
-        #eventsGrid > article:nth-child(2) { animation-delay: .05s; } #eventsGrid > article:nth-child(3) { animation-delay: .1s; }
-        #eventsGrid > article:nth-child(4) { animation-delay: .15s; } #eventsGrid > article:nth-child(n+5) { animation-delay: .2s; }
-        @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
         button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
         .masthead-grid::before { content: ""; position: absolute; inset: 0; pointer-events: none;
             background-image: radial-gradient(rgba(255,255,255,.09) 1px, transparent 1px); background-size: 18px 18px; }
@@ -81,7 +78,8 @@
         }
         #toTop { position: fixed; right: 16px; bottom: 16px; z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
         #toTop.show { opacity: 1; pointer-events: auto; }
-        @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } article { animation: none; transition: none; } }
+        @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } article { transition: none; } }
+        .print-footer { display: none; }
         /* Clean A4 Print Stylesheet for Departmental Notice Board */
         @media print {
             html, body {
@@ -94,6 +92,10 @@
             .shadow-card, .shadow-cardHover {
                 box-shadow: none !important;
             }
+            body { padding-bottom: 34px; }
+            .site-footer { display: none !important; }
+            .print-footer { display: block !important; position: fixed; left: 0; right: 0; bottom: 0; padding: 6px 12px;
+                text-align: center; font: 600 10px/1.2 'JetBrains Mono', monospace; color: #0f172a; border-top: 1px solid #94a3b8; background: #fff; }
             article {
                 break-inside: avoid;
                 border: 1px solid #94a3b8 !important;
@@ -152,14 +154,6 @@
 
                 <!-- Coordinator Date Simulation & Print Control -->
                 <div class="no-print flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                    <label for="dateSimSelect" class="text-[11px] text-slateMuted uppercase font-semibold shrink-0">Reference Clock:</label>
-                    <select id="dateSimSelect" onchange="handleDateSimulationChange()" class="flex-1 sm:flex-initial min-h-[38px] bg-white border border-slateBorder hover:border-slateDeep text-slateDeep text-xs font-mono px-2.5 py-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-tealAccent cursor-pointer">
-                        <option value="live">Live IST Clock (Auto)</option>
-                        <option value="2026-12-10T12:00:00+05:30">Dec 10, 2026</option>
-                        <option value="2027-01-15T12:00:00+05:30">Jan 15, 2027</option>
-                        <option value="2027-02-15T12:00:00+05:30">Feb 15, 2027</option>
-                        <option value="2027-03-20T12:00:00+05:30">Mar 20, 2027</option>
-                    </select>
                     <button onclick="window.print()" class="min-h-[38px] px-3 py-1.5 bg-white border border-slateBorder hover:border-slateDeep text-slateDeep text-xs font-mono font-semibold rounded-lg transition-colors cursor-pointer shrink-0" title="Print clean A4 notice sheet">
                         Print &#128424;
                     </button>
@@ -333,14 +327,20 @@
         <!-- ===================================================================== -->
         <!-- EMBED-READY COMPACT FOOTER                                            -->
         <!-- ===================================================================== -->
-        <footer class="mt-8 bg-white border border-slateBorder rounded-2xl px-5 py-4 shadow-card flex flex-col sm:flex-row justify-between items-center gap-2 text-xs font-mono text-slateMuted">
-            <div>
-                <span class="text-slateDeep font-bold">Event Bulletin &bull; Ahmedabad &amp; Gandhinagar</span> &mdash; Curated by <span class="text-tealAccent font-bold">Prof. Priyen Patel</span>
+        <footer class="site-footer mt-8 bg-white border border-slateBorder rounded-2xl px-5 py-4 shadow-card flex flex-col sm:flex-row justify-between items-center gap-3 text-xs font-mono text-slateMuted">
+            <div class="flex items-center gap-3">
+                <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slateDeep text-white font-display font-bold text-base shrink-0" aria-hidden="true">&copy;</span>
+                <div class="leading-snug">
+                    <div><span class="text-slateDeep font-bold">&copy; 2026 Prof. Priyen S. Patel</span> &mdash; All rights reserved</div>
+                    <div class="text-tealAccent font-semibold uppercase tracking-wider text-[11px]">For Educational Use Only</div>
+                </div>
             </div>
-            <div>
-                IST Auto-Sync: <span class="text-emeraldInk font-semibold">OPEN</span> &rarr; <span class="text-crimsonInk font-semibold">CLOSED</span> &bull; Updates itself every 10 min
+            <div class="text-center sm:text-right">
+                Event Bulletin &bull; Ahmedabad &amp; Gandhinagar<br>
+                IST Auto-Sync: <span class="text-emeraldInk font-semibold">OPEN</span> &rarr; <span class="text-crimsonInk font-semibold">CLOSED</span>
             </div>
         </footer>
+        <div class="print-footer">&copy; 2026 Prof. Priyen S. Patel &nbsp;|&nbsp; For Educational Use Only &nbsp;|&nbsp; Event Bulletin &mdash; Ahmedabad &amp; Gandhinagar</div>
 
     </div>
 
@@ -448,7 +448,7 @@
          * ===================================================================== */
         // Paste your Google Sheet "Publish to web" CSV link (or Apps Script /exec link) between the quotes.
         // Leave empty to run on the built-in events only.
-        const LIVE_FEED_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtgfrp8Jn5s3Om62iP_leqpRH9aT6KjtugYofm1VCJO44V0fm65aKRk0YG8U8HVtqx7YuQc7JS9nx-/pub?gid=1867028190&single=true&output=csv';
+        const LIVE_FEED_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtgfrp8Jn5s3Om62iP_leqpRH9aT6KjtugYofm1VCJO44V0fm65aKRk0YG8U8HVtqx7YuQc7JS9nx-/pub?gid=1867028190&single=true&output=csv';            // <-- PASTE YOUR LINK HERE
         const LIVE_REFRESH_MS = 10 * 60 * 1000;   // re-check the sheet every 10 minutes
         const LIVE_CACHE_KEY = 'eb-live-cache-v1';
     </script>
@@ -1088,10 +1088,11 @@
             });
 
             // Automatically re-evaluate Open/Closed status & countdown every second in live mode
+            let tick = 0;
             setInterval(() => {
                 if (!simulatedNow) {
                     updateClockDisplay();
-                    renderNoticeBoard();
+                    if (++tick % 30 === 0) renderNoticeBoard();   // countdowns only show minutes
                 }
             }, 1000);
         });
@@ -1156,13 +1157,6 @@
         /**
          * Handles changes in the Status Clock dropdown
          */
-        function handleDateSimulationChange() {
-            const val = document.getElementById('dateSimSelect').value;
-            simulatedNow = (val === 'live') ? null : val;
-            updateClockDisplay();
-            renderNoticeBoard();
-            showToast(val === 'live' ? 'Switched to real-time live clock.' : 'Previewing auto-closed statuses for selected date.');
-        }
 
         /**
          * Setup Month Tabs, Category/Status Filter Tabs, Search Input & Modal Listeners
@@ -1381,7 +1375,7 @@
             if (viewMode === 'agenda') {
                 grid.classList.add('hidden');
                 agendaContainer.classList.remove('hidden');
-                agendaBody.innerHTML = filtered.map(ev => {
+                const agendaHtml = filtered.map(ev => {
                     const open = isEventOpen(ev);
                     const isSaved = savedEventIds.includes(ev.id);
                     const pill = open
@@ -1409,13 +1403,14 @@
                         </tr>
                     `;
                 }).join('');
+                if (agendaBody.dataset.h !== agendaHtml) { agendaBody.innerHTML = agendaHtml; agendaBody.dataset.h = agendaHtml; }
                 return;
             }
 
             agendaContainer.classList.add('hidden');
             grid.classList.remove('hidden');
 
-            grid.innerHTML = filtered.map(ev => {
+            const gridHtml = filtered.map(ev => {
                 const open = isEventOpen(ev);
                 const isSaved = savedEventIds.includes(ev.id);
                 const countdown = open ? getCountdownLabel(ev) : '';
@@ -1505,6 +1500,7 @@
                     </article>
                 `;
             }).join('');
+            if (grid.dataset.h !== gridHtml) { grid.innerHTML = gridHtml; grid.dataset.h = gridHtml; }
         }
 
         /**
