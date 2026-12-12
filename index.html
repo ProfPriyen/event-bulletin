@@ -228,6 +228,12 @@
                 </div>
             </div>
 
+            <!-- Row 1b: Domain Filter Pills -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 py-3 border-b border-slateBorder/80">
+                <span class="font-mono text-[11px] uppercase tracking-wider font-bold text-slateMuted shrink-0">Domain:</span>
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0" role="tablist" id="domainTabs"></div>
+            </div>
+
             <!-- Row 2: Status/Category Pills + Instant Search Input -->
             <div class="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3">
                 <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0" role="tablist" id="categoryTabs">
@@ -898,6 +904,14 @@
         // One sheet row -> one event object in the shape the board already uses.
         // Header names are matched loosely ("Event Start" = eventStart = event_start).
         function rowToEvent(raw) {
+            const ev = rowToEventBase(raw);
+            if (!ev) return null;
+            const key = Object.keys(raw).find(k => k.toLowerCase().replace(/[^a-z0-9]/g, '') === 'domain');
+            const given = key ? String(raw[key] || '').trim() : '';
+            ev.domain = DOMAIN_ORDER.find(d => d.toLowerCase() === given.toLowerCase()) || guessDomain(ev);
+            return ev;
+        }
+        function rowToEventBase(raw) {
             const r = {};
             Object.keys(raw).forEach(k => { r[k.toLowerCase().replace(/[^a-z0-9]/g, '')] = raw[k]; });
             const g = k => (r[k] == null ? '' : String(r[k]).trim());
@@ -983,6 +997,150 @@
             el.textContent = text;
         }
 
+        // ---- Domain tagging (sheet value wins; blank = guessed from the text) ----
+        const DOMAIN_RULES = {
+        "Computer / IT": [
+                "hackathon",
+                "codeathon",
+                "datathon",
+                "devfest",
+                "techfest",
+                "tech fest",
+                "gdg",
+                "coding",
+                "programming",
+                "software",
+                "developer",
+                "computer",
+                "computer science",
+                "computing",
+                "information technology",
+                "ai",
+                "generative ai",
+                "genai",
+                "llm",
+                "artificial intelligence",
+                "machine learning",
+                "deep learning",
+                "data science",
+                "data analytics",
+                "big data",
+                "cloud",
+                "aws",
+                "azure",
+                "google cloud",
+                "cyber",
+                "cybersecurity",
+                "cyber security",
+                "ethical hacking",
+                "devops",
+                "full stack",
+                "web development",
+                "app development",
+                "android",
+                "python",
+                "java",
+                "blockchain",
+                "iot",
+                "open source"
+        ],
+        "Electrical / Electronics": [
+                "electrical",
+                "electronics",
+                "embedded",
+                "vlsi",
+                "semiconductor",
+                "power system",
+                "renewable energy",
+                "solar",
+                "drone",
+                "robotics",
+                "automation",
+                "arduino",
+                "microcontroller",
+                "pcb"
+        ],
+        "Mechanical / Automobile": [
+                "mechanical",
+                "automobile",
+                "automotive",
+                "cad",
+                "3d printing",
+                "manufacturing",
+                "thermal",
+                "cfd",
+                "mechatronics",
+                "aerospace",
+                "go-kart",
+                "baja",
+                "formula student",
+                "electric vehicle",
+                "ev"
+        ],
+        "Civil / Architecture": [
+                "civil",
+                "construction",
+                "structural",
+                "architecture",
+                "urban planning",
+                "smart city",
+                "surveying",
+                "bim"
+        ],
+        "Management / Business": [
+                "management",
+                "business",
+                "marketing",
+                "finance",
+                "mba",
+                "leadership",
+                "hr",
+                "case study",
+                "business plan",
+                "supply chain",
+                "e-commerce",
+                "banking"
+        ],
+        "Startup / Innovation": [
+                "startup",
+                "start-up",
+                "innovation",
+                "incubator",
+                "incubation",
+                "pitch",
+                "ideathon",
+                "venture",
+                "funding",
+                "ssip",
+                "entrepreneurship",
+                "entrepreneur"
+        ]
+};
+        const DOMAIN_ORDER = Object.keys(DOMAIN_RULES).concat(['General']);
+        const DOMAIN_RES = Object.keys(DOMAIN_RULES).map(n => ({ name: n, res: DOMAIN_RULES[n].map(w =>
+            new RegExp('(?:^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + '(?:s|es)?(?![a-z0-9])', 'i')) }));
+        function guessDomain(ev) {
+            const t = [ev.title, ev.host, ev.shortSummary, (ev.tracks || []).join(' ')].join(' ');
+            let best = 'General', max = 0;
+            DOMAIN_RES.forEach(d => { const n = d.res.filter(r => r.test(t)).length; if (n > max) { max = n; best = d.name; } });
+            return best;
+        }
+        function ensureDomains(list) { list.forEach(e => { if (!e.domain) e.domain = guessDomain(e); }); }
+        ensureDomains(BUILTIN_EVENTS);
+        const DEFAULT_DOMAIN = 'Computer / IT';          // shown first when the page opens
+        let activeDomain = DEFAULT_DOMAIN, domainChosen = false;
+        function buildDomainTabs() {
+            const box = document.getElementById('domainTabs');
+            if (!box) return;
+            const present = DOMAIN_ORDER.filter(d => eventsData.some(e => e.domain === d));
+            if (!domainChosen) activeDomain = present.includes(DEFAULT_DOMAIN) ? DEFAULT_DOMAIN : 'all';
+            else if (activeDomain !== 'all' && !present.includes(activeDomain)) activeDomain = 'all';
+            const on = 'active bg-tealAccent text-white border-tealAccent';
+            const off = 'bg-surfaceLight text-slateDeep border-slateBorder hover:border-slateDeep';
+            const btn = (v, label) => `<button data-domain="${escapeHTML(v)}" class="domain-tab ${activeDomain === v ? on : off} min-h-[38px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider rounded-lg border transition-colors cursor-pointer shrink-0">${escapeHTML(label)}</button>`;
+            box.innerHTML = present.map(d => btn(d, d)).join('') + btn('all', 'All Domains');
+        }
+
         function buildMonthTabs() {
             const box = document.getElementById('monthTabs');
             if (!box) return;
@@ -993,9 +1151,11 @@
             const off = 'bg-surfaceLight text-slateDeep border-slateBorder hover:border-slateDeep';
             const btn = (v, label) => `<button data-month="${escapeHTML(v)}" class="month-tab ${activeMonth === v ? on : off} min-h-[38px] px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider rounded-lg border transition-colors cursor-pointer shrink-0">${escapeHTML(label)}</button>`;
             box.innerHTML = btn('all', 'All Months') + tags.map(t => btn(t, t)).join('');
+            buildDomainTabs();
         }
 
         function applyLiveEvents(list) {
+            ensureDomains(list);
             eventsData = list;
             buildMonthTabs();
             renderNoticeBoard();
@@ -1189,6 +1349,16 @@
                 renderNoticeBoard();
             });
 
+            // Domain chips (generated dynamically, so use event delegation)
+            document.getElementById('domainTabs').addEventListener('click', ev => {
+                const tab = ev.target.closest('.domain-tab');
+                if (!tab) return;
+                activeDomain = tab.getAttribute('data-domain');
+                domainChosen = true;
+                buildDomainTabs();
+                renderNoticeBoard();
+            });
+
             // Status / Category Filter Tabs
             const tabs = document.querySelectorAll('.filter-tab');
             tabs.forEach(tab => {
@@ -1245,6 +1415,8 @@
 
         function resetAllFilters() {
             clearSearch();
+            domainChosen = false;                 // back to the default domain
+            buildDomainTabs();
             const allMonthBtn = document.querySelector('.month-tab[data-month="all"]');
             if (allMonthBtn) allMonthBtn.click();
             const allTab = document.querySelector('.filter-tab[data-filter="all"]');
@@ -1346,6 +1518,7 @@
                         ev.host,
                         ev.venue,
                         ev.category,
+                        ev.domain,
                         ev.monthTag,
                         ev.audience,
                         ev.shortSummary,
@@ -1354,7 +1527,8 @@
                     matchesSearch = searchable.includes(searchQuery);
                 }
 
-                return matchesMonth && matchesFilter && matchesSearch;
+                const matchesDomain = activeDomain === 'all' || ev.domain === activeDomain;
+                return matchesMonth && matchesDomain && matchesFilter && matchesSearch;
             });
 
             // Sort: Open notices first (chronologically by deadline), followed by Closed notices
@@ -1406,7 +1580,7 @@
                                 <button onclick="openEventModal(${ev.id})" class="text-left font-display font-bold text-slateDeep hover:text-tealAccent cursor-pointer">
                                     ${escapeHTML(ev.title)}
                                 </button>
-                                <div class="font-mono text-[11px] text-slateMuted mt-0.5">${escapeHTML(ev.host)} &bull; ${escapeHTML(ev.category)}</div>
+                                <div class="font-mono text-[11px] text-slateMuted mt-0.5">${escapeHTML(ev.host)} &bull; ${escapeHTML(ev.category)} &bull; ${escapeHTML(ev.domain)}</div>
                             </td>
                             <td class="py-3 px-4 font-mono text-xs text-slateDeep whitespace-nowrap align-top">${escapeHTML(ev.eventDate)}</td>
                             <td class="py-3 px-4 font-mono text-xs ${open ? 'text-emeraldInk font-semibold' : 'text-crimsonInk line-through'} whitespace-nowrap align-top">${escapeHTML(ev.deadlineDisplay)}</td>
@@ -1461,6 +1635,9 @@
                             <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                                 ${statusBadge}
                                 <div class="flex items-center gap-1.5">
+                                    <span class="px-2.5 py-1 bg-tealAccent/10 border border-tealAccent/30 text-tealAccent font-mono text-[10.5px] uppercase tracking-wider rounded-md font-semibold">
+                                        ${escapeHTML(ev.domain)}
+                                    </span>
                                     <span class="px-2.5 py-1 bg-slateDeep/5 border border-slateDeep/15 text-slateDeep font-mono text-[10.5px] uppercase tracking-wider rounded-md font-semibold">
                                         ${escapeHTML(ev.category)}
                                     </span>
@@ -1566,7 +1743,7 @@
                    <span class="px-2.5 py-1 text-xs font-mono font-semibold bg-amberBg text-amberInk border border-amberBorder rounded-md">${escapeHTML(countdown)}</span>`
                 : `<span class="px-2.5 py-1 text-xs font-mono uppercase tracking-wider font-bold bg-crimsonBg text-crimsonInk border border-crimsonBorder rounded-md">STATUS: CLOSED</span>`;
 
-            document.getElementById('modalCategoryTag').textContent = `${ev.category} • ${ev.monthTag}`;
+            document.getElementById('modalCategoryTag').textContent = `${ev.category} • ${ev.domain} • ${ev.monthTag}`;
             document.getElementById('modalBadgeContainer').innerHTML = `${badgeHtml} <span class="font-mono text-xs text-slateMuted font-medium">${escapeHTML(ev.fee)}</span>`;
             document.getElementById('modalTitle').textContent = ev.title;
             document.getElementById('modalDate').textContent = ev.eventDate;
