@@ -58,6 +58,8 @@ const CONFIG = {
   // Which domains to bring in. [] = all domains (they are tagged, so you can approve what you need).
   // For computer-field only use: ['Computer / IT']
   FETCH_DOMAINS: [],
+  // Used when no domain keyword matches an event. Set to 'General' if you prefer.
+  DEFAULT_DOMAIN: 'Computer / IT',
   EXCLUDE_WORDS: ['cricket', 'ipl', 'murder', 'arrested', 'accident', 'sensex', 'stock market', 'vacancy',
                   'recruitment', 'admit card', 'result declared', 'election'],
   MAX_ITEM_AGE_DAYS: 45,                        // ignore stories older than this
@@ -75,11 +77,11 @@ const CONFIG = {
 const CATEGORIES = ['Hackathon', 'Conference', 'Meetup', 'Tech Fest / Expo'];
 const STATUSES = ['Published', 'Draft', 'Rejected', 'Archived'];
 const DOMAINS = ['Computer / IT', 'Electrical / Electronics', 'Mechanical / Automobile', 'Civil / Architecture', 'Management / Business', 'Startup / Innovation', 'General'];
-// New columns are added at the END so existing sheets keep their data in place.
+// "domain" sits right next to "category". Existing sheets are migrated by setupSheets() without losing data.
 const BASE_HEADERS = ['id', 'status', 'title', 'host', 'venue', 'eventStart', 'eventEnd', 'deadline',
-                      'category', 'audience', 'fee', 'summary', 'description', 'prizes', 'tracks', 'notes', 'sourceUrl'];
-const HEADERS = BASE_HEADERS.concat(['domain']);
-const PENDING_HEADERS = BASE_HEADERS.concat(['foundOn', 'domain']);
+                      'category', 'domain', 'audience', 'fee', 'summary', 'description', 'prizes', 'tracks', 'notes', 'sourceUrl'];
+const HEADERS = BASE_HEADERS;
+const PENDING_HEADERS = BASE_HEADERS.concat(['foundOn']);
 const KEYWORD_TYPES = { place: 'PLACE_WORDS', event: 'EVENT_WORDS', exclude: 'EXCLUDE_WORDS',
                         search_place: 'SEARCH_PLACES', search_query: 'SEARCH_EXTRA_QUERIES', feed: 'FEEDS',
                         domain: 'DOMAIN_RULES', fetch_domain: 'FETCH_DOMAINS' };
@@ -89,6 +91,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Event Bulletin')
     .addItem('1. Set up / repair sheets', 'setupSheets')
     .addItem('Fetch new events now', 'fetchFeeds')
+    .addItem('Fill blank domains', 'fillBlankDomains')
     .addSeparator()
     .addItem('Approve selected rows (in Pending Review)', 'approveSelected')
     .addItem('Reject selected rows (in Pending Review)', 'rejectSelected')
@@ -106,6 +109,7 @@ function setupSheets() {
   prepSheet_(ss, CONFIG.EVENTS_SHEET, HEADERS);
   prepSheet_(ss, CONFIG.PENDING_SHEET, PENDING_HEADERS);
   prepKeywords_(ss);
+  fillDomains_(ss);
   const log = ss.getSheetByName(CONFIG.LOG_SHEET) || ss.insertSheet(CONFIG.LOG_SHEET);
   if (log.getLastRow() === 0) {
     log.getRange(1, 1, 1, 6).setValues([['time', 'sources', 'items seen', 'new candidates', 'errors', 'seconds']])
@@ -118,6 +122,7 @@ function setupSheets() {
 
 function prepSheet_(ss, name, headers) {
   const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  placeDomainColumn_(sh);                                         // move/insert 'domain' next to 'category' first
   sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#e6f4f1');
   sh.setFrozenRows(1);
   const rows = Math.max(sh.getMaxRows() - 1, 1);
@@ -289,8 +294,9 @@ function candidate_(it, source, filt, known, today) {
   const hay = it.title + ' ' + it.summary;
   if (it.published && Date.now() - it.published.getTime() > CONFIG.MAX_ITEM_AGE_DAYS * 86400000) return null;
   if (!filt.place.test(hay) || !filt.event.test(hay)) return null;
-  const domain = guessDomain_(hay, filt.domains);
-  if (filt.fetchDomains.length && filt.fetchDomains.indexOf(domain) < 0) return null;   // unwanted domain
+  const matched = guessDomain_(hay, filt.domains);
+  if (filt.fetchDomains.length && filt.fetchDomains.indexOf(matched) < 0) return null;   // unwanted domain
+  const domain = matched || CONFIG.DEFAULT_DOMAIN;
   if (filt.exclude && filt.exclude.test(hay)) return null;
   if (isDuplicate_(it, known)) return null;
 
@@ -334,6 +340,45 @@ function guessDates_(text, ref) {
   return { start: iso_(a), end: iso_(b < a ? a : b) };
 }
 
+// Puts the 'domain' column directly after 'category' in an existing sheet, keeping every row's data.
+function placeDomainColumn_(sh) {
+  if (sh.getLastColumn() < 1) return;
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
+  const c = head.indexOf('category'), d = head.indexOf('domain');
+  if (c < 0 || d === c + 1) return;
+  if (d < 0) { sh.insertColumnAfter(c + 1); sh.getRange(1, c + 2).setValue('domain'); return; }
+  try {
+    sh.moveColumns(sh.getRange(1, d + 1, 1, 1), c + 2);
+  } catch (e) {                                                   // fallback: copy, insert, delete the old column
+    const vals = sh.getRange(1, d + 1, sh.getMaxRows(), 1).getValues();
+    sh.insertColumnAfter(c + 1);
+    sh.getRange(1, c + 2, vals.length, 1).setValues(vals);
+    sh.deleteColumn(d + (d > c ? 2 : 1));
+  }
+}
+
+// Fills blank domain cells (Events and Pending Review) from the row's own text.
+function fillDomains_(ss) {
+  const rules = parseDomainRules_(getSettings_().DOMAIN_RULES);
+  [CONFIG.EVENTS_SHEET, CONFIG.PENDING_SHEET].forEach(name => {
+    const sh = ss.getSheetByName(name);
+    if (!sh || sh.getLastRow() < 2) return;
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
+    const dCol = head.indexOf('domain');
+    if (dCol < 0) return;
+    const col = n => head.indexOf(n);
+    const vals = sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getValues();
+    const out = vals.map(r => {
+      if (String(r[dCol]).trim()) return [r[dCol]];
+      const text = [r[col('title')], r[col('host')], r[col('summary')], r[col('tracks')]].join(' ');
+      return [guessDomain_(text, rules) || CONFIG.DEFAULT_DOMAIN];
+    });
+    sh.getRange(2, dCol + 1, out.length, 1).setValues(out);
+  });
+}
+// Public menu entry
+function fillBlankDomains() { fillDomains_(SpreadsheetApp.getActive()); toast_('Blank domains filled.'); }
+
 // "Computer / IT = ai, software, cloud"  ->  [{ name, res: [regex per keyword] }]
 function parseDomainRules_(lines) {
   return lines.map(l => {
@@ -343,8 +388,8 @@ function parseDomainRules_(lines) {
     return { name: String(l).slice(0, i).trim(), res: words.map(w => wordRegex_([w])) };
   }).filter(r => r && r.res.length);
 }
-function guessDomain_(text, rules) {                              // most keyword matches wins, none = General
-  let best = 'General', max = 0;
+function guessDomain_(text, rules) {                              // most keyword matches wins, none = '' (caller applies the default)
+  let best = '', max = 0;
   rules.forEach(r => { const n = r.res.filter(re => re.test(text)).length; if (n > max) { max = n; best = r.name; } });
   return best;
 }
@@ -361,7 +406,7 @@ function approveSelected() {
     const rec = {}; head.forEach((h, i) => rec[h] = fmt_(vals[i]));
     const missing = ['title', 'eventStart', 'deadline'].filter(k => !String(rec[k]).trim());
     if (CATEGORIES.indexOf(rec.category) < 0) missing.push('category');
-    if (DOMAINS.indexOf(rec.domain) < 0) rec.domain = 'General';
+    if (DOMAINS.indexOf(rec.domain) < 0) rec.domain = CONFIG.DEFAULT_DOMAIN;
     if (missing.length) { skipped.push('row ' + r + ' needs ' + missing.join(', ')); continue; }
     rec.id = nextId++; rec.status = 'Published';
     events.appendRow(HEADERS.map(h => rec[h]));

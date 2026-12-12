@@ -70,7 +70,7 @@ Searching is automatic. **Set up / repair sheets** creates a **Keywords** tab fi
 | `place` | an item must mention one of these (for example `ahmedabad`, `nirma`) |
 | `event` | an item must also mention one of these (for example `hackathon`, `workshop`) |
 | `domain` | tags an item with a field. Format `Name = word, word` (for example `Computer / IT = ai, software, cloud`). The domain with the most matching words wins, and no match means `General` |
-| `fetch_domain` | which domains to bring in. Leave empty for all domains, or add `Computer / IT` for computer events only |
+| `fetch_domain` | which domains to bring in. Leave empty for all domains, or add `Computer / IT` for computer events only (items that match no domain keyword are then skipped) |
 | `exclude` | items mentioning these are dropped (for example `cricket`, `recruitment`) |
 | `search_place` | places to search for. Each one becomes a Google News search with the event terms |
 | `search_query` | any extra search, for example `"GDG Ahmedabad" OR "DevFest Ahmedabad"` |
@@ -80,7 +80,7 @@ If a type has rows in the Keywords tab, those rows replace the built-in defaults
 
 ### Step 6: Start the timer
 1. In the sheet, click **Event Bulletin → Fetch new events now**. Matches appear in **Pending Review**. Check **Run Log** for any failed sources.
-2. **Set up / repair sheets** already turned on the timer. Check with **Event Bulletin → Health check**, or **Apps Script → Triggers**. If it says OFF, click **2. Turn on auto-fetch**.
+2. **Set up / repair sheets** already turned on the timer, moved the `domain` column next to `category` and filled any blank domains (the menu item **Fill blank domains** repeats that any time). Check with **Event Bulletin → Health check**, or **Apps Script → Triggers**. If it says OFF, click **2. Turn on auto-fetch**.
 3. The first time, Google asks for permission to send email (the digest). Allow it, or set `NOTIFY_EMAIL: ''` in `Code.gs` to switch the email off.
 
 ### Step 7: Deploy the page on GitHub Pages
@@ -118,7 +118,7 @@ Events that ended more than 60 days ago are archived automatically.
 | `host`, `venue` | Organiser and place. |
 | `eventStart`, `eventEnd` | **`eventStart` required.** Format `YYYY-MM-DD`. Leave `eventEnd` blank for one-day events. |
 | `deadline` | **Required.** `YYYY-MM-DD` (counts to 11:59 PM IST) or `YYYY-MM-DD HH:mm`. |
-| `domain` | Field of the event: `Computer / IT`, `Electrical / Electronics`, `Mechanical / Automobile`, `Civil / Architecture`, `Management / Business`, `Startup / Innovation` or `General`. Filled in automatically and editable. The page shows it as a badge and filter. A blank value is guessed by the page |
+| `domain` | Field of the event: `Computer / IT`, `Electrical / Electronics`, `Mechanical / Automobile`, `Civil / Architecture`, `Management / Business`, `Startup / Innovation` or `General`. Sits right next to `category`. Filled in automatically from the search keywords (the domain with the most matches). If nothing matches, `DEFAULT_DOMAIN` in `Code.gs` is used (`Computer / IT`). Editable with the dropdown. The page shows it as a badge and filter |
 | `category` | **Must be exactly one of:** `Hackathon`, `Conference`, `Meetup`, `Tech Fest / Expo`. Otherwise the category filter won't find it. |
 | `audience`, `fee`, `prizes`, `summary`, `description`, `notes` | Optional text shown on the card and the details window. |
 | `tracks` | Comma-separated list. |
