@@ -84,7 +84,7 @@ The page hides an event as soon as its last day ends (Indian time). The hourly r
 | File | Purpose |
 |---|---|
 | `index.html` | The bulletin page served by GitHub Pages. Self-contained: its own CSS, no build step. |
-| `Code.gs` | Google Apps Script (v3.3) to paste into the sheet: search, detail filling, checks, auto-publish, Excel import, archiving, email digest. |
+| `Code.gs` | Google Apps Script (v3.4) to paste into the sheet: search, detail filling, checks, auto-publish, Excel import, archiving, email digest. |
 | `seed_events.csv` | Current list of 7 Ahmedabad–Gandhinagar events (checked 13 Dec 2026), 5 marked Tentative. Import it into the Events tab. |
 | `README.md` | This guide. |
 
@@ -105,7 +105,8 @@ You need one Google account (it owns the sheet and script; a department account 
 ### Step 2: Load the events
 1. Open the **Events** tab and click cell **A1**.
 2. **File → Import → Upload** and choose `seed_events.csv`.
-3. Choose **Replace data at selected cell**, untick **Convert text to numbers, dates and formulas**, and click **Import data**.
+3. Choose **Replace data at selected cell** (not "Insert new sheet"), untick **Convert text to numbers, dates and formulas**, and click **Import data**.
+   If you already imported it as a new tab such as `seed_events`, step 5 fixes that: it renames that tab to **Events** and moves in anything from the old Events tab. The published link keeps working.
 4. You should see 7 rows with `Published` in `status`, dates such as `14-01-2027` and a `tentative` column.
 5. Run **Event Bulletin → 1. Set up / repair sheets** again. It puts `tentative` right after `status` and `domain` right after `category` (moving existing columns with their data), adds any other missing columns and restores the dropdowns. This also updates an older sheet that had `tentative` at the end.
 
@@ -161,7 +162,7 @@ Opening `index.html` directly from your computer shows "Offline list", because G
 Nothing is required day to day. When you want to:
 
 - **Add events from Excel:** use the Events tab column names (order doesn't matter; extra columns are ignored). Write dates day first (`14-01-2027` or `14/01/2027`). Put `Published` in `status`, or leave it blank, for rows that are ready. Drop the file into **Event Bulletin Inbox** (menu **Show Excel inbox folder link**). Within an hour it is imported and moved to the **Imported** subfolder. **Import Excel inbox now** skips the wait.
-- **Approve a held event:** open **Pending Review**. The `notes` column says why it was held. Fill in what is missing (`eventStart` and `category`; `deadline` is assumed if blank), then set `status` to **Published**.
+- **Approve a held event:** open **Pending Review**. The `notes` column says why it was held. Fill in what is missing (`eventStart` and `category`; `deadline` is assumed if blank), then set `status` to **Published**. The row moves to the **Events** tab at once. If something required is still missing, the status goes back to Draft and the cell turns red with the reason as a note (hover over it). Rows left as Published, for example after pasting, are moved by the hourly run or by **Event Bulletin → Publish all rows marked Published**.
 - **Confirm a tentative event:** check the official page, correct anything wrong, then set `tentative` to **No**. In an Excel update, write **No**, because blank cells never overwrite existing values.
 - **Correct a live event:** edit its row in **Events**, or drop an Excel file with the same title or `sourceUrl`. Non-empty cells in the file replace the sheet values.
 - **Remove an event early:** set its `status` to `Archived` or `Rejected`.
@@ -234,6 +235,7 @@ After editing `Code.gs`, just save it in Apps Script. After uploading a new `ind
 |---|---|
 | Page says "Offline list" | `LIVE_FEED_URL` is empty or wrong, or you opened the file from your computer. Re-copy the published link and test on GitHub Pages. |
 | Page says "Offline, last updated …" | Publishing was stopped or the network failed. The page keeps showing the last list it loaded. |
+| Approved rows never reach the page | The tab you published must be the one named **Events**. If your tab is called `seed_events` (from importing the CSV as a new sheet), run **1. Set up / repair sheets**: it renames it to Events and moves in the rows from the other Events tab. |
 | Event not on the page | `status` must be `Published`, and `title` and `eventStart` must be filled. Also check the **Field** and **Month** filters, and that the event has not already ended. |
 | Event missing from a type filter | `category` is not one of the four names. |
 | Dates look wrong | Write the day first and keep the date columns as **Plain text** (Format → Number → Plain text). |

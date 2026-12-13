@@ -1,5 +1,5 @@
 /**
- * Event Bulletin - Backend (Google Apps Script)  |  v3.3
+ * Event Bulletin - Backend (Google Apps Script)  |  v3.4
  * (c) 2026 Prof. Priyen S. Patel. For educational use only.
  * ------------------------------------------------------------------------------
  * FULLY AUTOMATIC PIPELINE
@@ -136,6 +136,7 @@ function onOpen() {
     .addItem('Fill blank domains', 'fillBlankDomains')
     .addSeparator()
     .addItem('Approve selected rows (in Pending Review)', 'approveSelected')
+    .addItem('Publish all rows marked Published', 'publishMarked')
     .addItem('Reject selected rows (in Pending Review)', 'rejectSelected')
     .addSeparator()
     .addItem('2. Turn on automation', 'installTrigger')
@@ -148,6 +149,7 @@ function onOpen() {
 /* =============================== SETUP =============================== */
 function setupSheets() {
   const ss = SpreadsheetApp.getActive();
+  adoptImportedTab_(ss);
   ss.setSpreadsheetTimeZone(CONFIG.TIMEZONE);
   prepSheet_(ss, CONFIG.EVENTS_SHEET, HEADERS);
   prepSheet_(ss, CONFIG.PENDING_SHEET, PENDING_HEADERS);
@@ -223,6 +225,26 @@ function prepKeywords_(ss) {
 
 function setList_(range, list) {
   range.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false).build());
+}
+
+// If the CSV was imported as a new tab (e.g. "seed_events"), that tab becomes "Events".
+// Its published link keeps working (renaming keeps the tab id). Rows already in an "Events" tab are moved into it.
+function adoptImportedTab_(ss) {
+  const seed = ss.getSheets().find(sh => /^seed[\s_-]*events?$/i.test(sh.getName().trim()));
+  if (!seed) return;
+  const ev = ss.getSheetByName(CONFIG.EVENTS_SHEET);
+  if (ev && ev.getSheetId() !== seed.getSheetId()) {
+    if (ev.getLastRow() > 1) {                                    // keep anything already approved
+      const sHead = ensureColumns_(seed, headerRow_(ev).filter(String));
+      const eHead = headerRow_(ev);
+      const vals = ev.getRange(2, 1, ev.getLastRow() - 1, eHead.length).getValues();
+      writeRows_(seed, sHead, vals.map(r => sHead.map(h => { const i = eHead.indexOf(h); return i < 0 ? '' : fmt_(r[i]); })));
+    }
+    ss.deleteSheet(ev);
+  }
+  const oldName = seed.getName();
+  seed.setName(CONFIG.EVENTS_SHEET);
+  toast_('The imported tab "' + oldName + '" is now the Events tab. Its published link still works.');
 }
 
 /* ============================ SETTINGS =============================== */
@@ -759,7 +781,8 @@ function publishRecords_(ss, recs) {
   writeRows_(events, eHead, rows);
 }
 
-// Simple trigger: choosing "Published" in the status column of Pending Review publishes the row.
+// Choosing "Published" in the status column of Pending Review publishes the row at once.
+// The hourly run also publishes any row left as "Published" (pasted values, edits from apps).
 function onEdit(e) {
   try {
     const sh = e.range.getSheet();
@@ -769,13 +792,29 @@ function onEdit(e) {
     const rows = [];
     for (let r = Math.max(e.range.getRow(), 2); r <= e.range.getLastRow(); r++)
       if (String(sh.getRange(r, col).getValue()).trim().toLowerCase() === 'published') rows.push(r);
-    if (!rows.length) return;
-    const res = approveRows_(e.source, sh, rows);
-    if (res.skipped.length) {                                     // put incomplete rows back to Draft
-      res.skipped.forEach(msg => { const r = +msg.match(/row (\d+)/)[1]; sh.getRange(r, col).setValue('Draft'); });
-      e.source.toast('Not published. ' + res.skipped.join('; '), 'Event Bulletin', 10);
-    } else e.source.toast(res.done + ' event(s) published.', 'Event Bulletin', 5);
+    if (rows.length) reportPublish_(e.source, sh, approveRows_(e.source, sh, rows));
   } catch (err) { console.warn('onEdit: ' + err); }
+}
+function publishMarked() { publishMarked_(SpreadsheetApp.getActive()); }
+function publishMarked_(ss, quiet) {
+  const sh = ss.getSheetByName(CONFIG.PENDING_SHEET);
+  if (!sh || sh.getLastRow() < 2) return;
+  const col = headerRow_(sh).indexOf('status') + 1;
+  const rows = sh.getRange(2, col, sh.getLastRow() - 1, 1).getValues()
+    .map((v, i) => String(v[0]).trim().toLowerCase() === 'published' ? i + 2 : 0).filter(Boolean);
+  if (rows.length) reportPublish_(ss, sh, approveRows_(ss, sh, rows));
+  else if (!quiet) toast_('No rows marked Published in Pending Review.');
+}
+// Incomplete rows go back to Draft with the reason as a note on the status cell, highlighted.
+function reportPublish_(ss, sh, res) {
+  const col = headerRow_(sh).indexOf('status') + 1;
+  res.skipped.forEach(msg => {
+    const r = +msg.match(/row (\d+)/)[1];
+    sh.getRange(r, col).setValue('Draft').setNote('Not published: ' + msg.replace(/^row \d+ /, '') + '. Fill it in, then choose Published again.')
+      .setBackground('#fdecea');
+  });
+  ss.toast(res.skipped.length ? res.done + ' published. Not published (see the red cells): ' + res.skipped.join('; ')
+                              : res.done + ' event(s) moved to the Events tab.', 'Event Bulletin', 10);
 }
 
 function rejectSelected() {                                        // kept as "Rejected" so it is never fetched again
@@ -835,6 +874,7 @@ function autoMaintain() {
     ensureColumns_(events, HEADERS); ensureColumns_(pending, PENDING_HEADERS);
     let imp = null, err = '';
     if (CONFIG.IMPORT_ENABLED) { try { imp = importInbox_(ss); } catch (e) { err = 'Excel import: ' + e.message; } }
+    publishMarked_(ss, true);                                     // rows set to Published that an edit trigger missed
     const moved = archiveOld_(ss, events);
     purgeArchive_(ss);
     cleanupPending_(pending, ymd_(new Date()));
