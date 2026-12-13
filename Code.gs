@@ -1,5 +1,5 @@
 /**
- * Event Bulletin - Backend (Google Apps Script)  |  v3.2
+ * Event Bulletin - Backend (Google Apps Script)  |  v3.3
  * (c) 2026 Prof. Priyen S. Patel. For educational use only.
  * ------------------------------------------------------------------------------
  * FULLY AUTOMATIC PIPELINE
@@ -11,8 +11,11 @@
  *   C. In the sheet: set a Pending Review row's status to "Published" and it is checked and
  *      moved to Events at once (no menu needed). Editing Events directly also works.
  * The web page hides an event as soon as its last day ends, even before the hourly run.
- * TENTATIVE: set the "tentative" column to Yes when dates are not yet confirmed. The page then shows a
- * TENTATIVE badge and asks students to verify on the official site. Auto-published items are always Yes.
+ * TRUST RULE: an item found online is written to the sheet ONLY if at least one real detail was found
+ *   (venue, registration deadline, start date or end date). Items with nothing found are skipped and
+ *   looked at again next run. Assumed deadlines and "venue to be confirmed" do not count.
+ * TENTATIVE (the column right after status) is Yes by default. Set it to No once you have checked the
+ *   event on its official site; the page then removes the Tentative label.
  * DATES: 2027-01-14, 14-01-2027 and 14/01/2027 are all accepted (day first).
  * DETAILS: for each new item the script opens the event page and fills in dates, deadline, venue and
  *   organiser (from the page's event data or its text). With a Gemini API key (menu: Set AI key) it
@@ -112,9 +115,9 @@ const CATEGORIES = ['Hackathon', 'Conference', 'Meetup', 'Tech Fest / Expo'];
 const STATUSES = ['Published', 'Draft', 'Rejected', 'Archived'];
 const DOMAINS = ['Computer / IT', 'Electrical / Electronics', 'Mechanical / Automobile', 'Civil / Architecture', 'Management / Business', 'Startup / Innovation', 'General'];
 // "domain" sits right next to "category". Existing sheets are migrated by setupSheets() without losing data.
-const BASE_HEADERS = ['id', 'status', 'title', 'host', 'venue', 'eventStart', 'eventEnd', 'deadline',
+const BASE_HEADERS = ['id', 'status', 'tentative', 'title', 'host', 'venue', 'eventStart', 'eventEnd', 'deadline',
                       'category', 'domain', 'audience', 'fee', 'summary', 'description', 'prizes', 'tracks', 'notes', 'sourceUrl'];
-const HEADERS = BASE_HEADERS.concat(['tentative']);   // new columns are added at the END of existing sheets
+const HEADERS = BASE_HEADERS;                       // existing sheets are rearranged by name, data is kept
 const PENDING_HEADERS = HEADERS.concat(['foundOn']);
 const YES_NO = ['Yes', 'No'];
 const KEYWORD_TYPES = { place: 'PLACE_WORDS', event: 'EVENT_WORDS', exclude: 'EXCLUDE_WORDS',
@@ -163,7 +166,7 @@ function setupSheets() {
 
 function prepSheet_(ss, name, headers) {
   const sh = ss.getSheetByName(name) || ss.insertSheet(name);
-  placeDomainColumn_(sh);                                         // move/insert 'domain' next to 'category' first
+  placeDomainColumn_(sh);                                         // tentative after status, domain after category
   const head = ensureColumns_(sh, headers);
   sh.getRange(1, 1, 1, head.length).setFontWeight('bold').setBackground('#e6f4f1');
   sh.setFrozenRows(1);
@@ -248,6 +251,7 @@ function fetchFeeds() {
     const ss = SpreadsheetApp.getActive();
     const events = ss.getSheetByName(CONFIG.EVENTS_SHEET) || prepSheet_(ss, CONFIG.EVENTS_SHEET, HEADERS);
     const pending = ss.getSheetByName(CONFIG.PENDING_SHEET) || prepSheet_(ss, CONFIG.PENDING_SHEET, PENDING_HEADERS);
+    [events, pending].forEach(placeDomainColumn_);
     ensureColumns_(events, HEADERS); ensureColumns_(pending, PENDING_HEADERS);
     const cfg = getSettings_();
     const sources = buildSources_(cfg);
@@ -279,8 +283,14 @@ function fetchFeeds() {
     let enriched = 0;
     try { enriched = enrichCandidates_(added, filt, today); } catch (e) { errors.push('Details lookup: ' + e.message); }
     const publish = [], hold = [];
+    let skipped = 0;
     added.forEach(row => {
       if (row._over) return;                                     // page showed the event has already happened
+      if (!row._evidence) {                                      // nothing trustworthy found: don't add, retry next run
+        skipped++;
+        delete known.urls[row.sourceUrl];
+        return;
+      }
       assumeDeadline_(row);
       const v = verify_(row, pool, cfg.TRUSTED_SOURCES, today);
       if (CONFIG.AUTO_PUBLISH && v.ok) {
@@ -300,9 +310,9 @@ function fetchFeeds() {
     cleanupPending_(pending, today);
     let imp = null;
     if (CONFIG.IMPORT_ENABLED) { try { imp = importInbox_(ss); } catch (e) { errors.push('Excel import: ' + e.message); } }
-    writeLog_(ss, sources.length, seen, added.length, errors, (Date.now() - t0) / 1000, publish.length);
+    writeLog_(ss, sources.length, seen, publish.length + hold.length, errors.concat(skipped ? [skipped + ' skipped: no venue or dates found'] : []), (Date.now() - t0) / 1000, publish.length);
     if (publish.length + hold.length >= CONFIG.NOTIFY_MIN_NEW) notify_(publish, hold);
-    toast_(publish.length + ' published, ' + hold.length + ' held for review, details found for ' + enriched + '.' + (imp && imp.files ? ' Excel: ' + importSummary_(imp) + '.' : '') +
+    toast_(publish.length + ' published, ' + hold.length + ' held for review, ' + skipped + ' skipped (no venue or dates found).' + (imp && imp.files ? ' Excel: ' + importSummary_(imp) + '.' : '') +
            (errors.length ? ' ' + errors.length + ' problem(s), see Run Log.' : ''));
   } finally {
     lock.releaseLock();
@@ -398,7 +408,7 @@ function candidate_(it, source, filt, known, today) {
   const dl = guessDeadline_(hay, it.published || new Date());
   known.urls[it.url] = true; known.titles.push(words_(it.title));
   return {
-    status: 'Draft', title: it.title, category: guessCategory_(hay), domain: domain,
+    status: 'Draft', tentative: 'Yes', title: it.title, category: guessCategory_(hay), domain: domain,
     eventStart: g ? g.start : '', eventEnd: g ? g.end : '', deadline: dl, summary: it.summary.slice(0, 300),
     _site: it.domain || '', _hay: hay,
     notes: 'Auto-fetched (' + source.label + (it.publisher ? ', ' + it.publisher : '') + '). ' +
@@ -474,11 +484,16 @@ function guessDates_(text, ref) {
 
 // Puts the 'domain' column directly after 'category' in an existing sheet, keeping every row's data.
 function placeDomainColumn_(sh) {
+  placeColumnAfter_(sh, 'tentative', 'status');
+  placeColumnAfter_(sh, 'domain', 'category');
+}
+// Moves (or inserts) column `name` directly after column `after`, keeping every row's data.
+function placeColumnAfter_(sh, name, after) {
   if (sh.getLastColumn() < 1) return;
   const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
-  const c = head.indexOf('category'), d = head.indexOf('domain');
+  const c = head.indexOf(after), d = head.indexOf(name);
   if (c < 0 || d === c + 1) return;
-  if (d < 0) { sh.insertColumnAfter(c + 1); sh.getRange(1, c + 2).setValue('domain'); return; }
+  if (d < 0) { sh.insertColumnAfter(c + 1); sh.getRange(1, c + 2).setValue(name); return; }
   try {
     sh.moveColumns(sh.getRange(1, d + 1, 1, 1), c + 2);
   } catch (e) {                                                   // fallback: copy, insert, delete the old column
@@ -563,10 +578,14 @@ function enrichCandidates_(rows, filt, today) {
       fillFromText_(r, meta + ' . ' + text, today);
     }
     r._text = (r.title + ' . ' + (r.summary || '') + ' . ' + text).slice(0, 12000);
-    if (!r.venue) r.venue = placeName_(r._hay || r.title, filt);
     if ([r.eventStart, r.deadline, r.venue, r.host].join('|') !== before) n++;
   });
-  n += aiFill_(rows.filter(r => !r.eventStart || !r.deadline || !r.host), today);
+  n += aiFill_(rows.filter(r => !r.eventStart || !r.deadline || !r.venue || !r.host), today);
+  rows.forEach(r => {
+    // Trust rule: at least one real detail must have been found (before any assumption or placeholder).
+    r._evidence = !!(r.eventStart || r.eventEnd || r.deadline || r.venue);
+    if (!r.venue) r.venue = placeName_(r._hay || r.title, filt);
+  });
   rows.forEach(r => {                                           // drop items that turned out to be over
     if (r.eventStart && (r.eventEnd || r.eventStart) < today) r._over = true;
     const c = guessCategory_(r.title + ' ' + (r.summary || ''));
@@ -683,7 +702,7 @@ function aiFill_(rows, today) {
     if (!r.eventStart && d('start') >= today) r.eventStart = d('start');
     if (!r.eventEnd && d('end')) r.eventEnd = d('end');
     if (!r.deadline && d('deadline') >= today) r.deadline = d('deadline');
-    if ((!r.venue || /to be confirmed/.test(r.venue)) && j.venue) r.venue = clean_(j.venue).slice(0, 150);
+    if (!r.venue && j.venue) r.venue = clean_(j.venue).slice(0, 150);
     if (!r.host && j.host) r.host = clean_(j.host).slice(0, 120);
     if (j.is_student_event === false || j.in_gujarat === false) r._aiNo = j.is_student_event === false ? 'AI: not a student event' : 'AI: not in Gujarat';
     if ([r.eventStart, r.deadline, r.venue, r.host].join('|') !== before) n++;
@@ -724,7 +743,7 @@ function checkRecord_(rec) {
   if (!cat) missing.push('category'); else rec.category = cat;
   const dom = DOMAINS.find(d => d.toLowerCase() === String(rec.domain || '').trim().toLowerCase());
   rec.domain = dom || CONFIG.DEFAULT_DOMAIN;
-  rec.tentative = /^(y|yes|true|1|tentative)$/i.test(String(rec.tentative || '').trim()) ? 'Yes' : 'No';
+  rec.tentative = /^(n|no|false|0|confirmed|verified)$/i.test(String(rec.tentative || '').trim()) ? 'No' : 'Yes';   // blank = Yes
   return missing;
 }
 
@@ -812,6 +831,7 @@ function autoMaintain() {
     const ss = SpreadsheetApp.getActive(), events = ss.getSheetByName(CONFIG.EVENTS_SHEET);
     const pending = ss.getSheetByName(CONFIG.PENDING_SHEET);
     if (!events || !pending) return;
+    [events, pending].forEach(placeDomainColumn_);
     ensureColumns_(events, HEADERS); ensureColumns_(pending, PENDING_HEADERS);
     let imp = null, err = '';
     if (CONFIG.IMPORT_ENABLED) { try { imp = importInbox_(ss); } catch (e) { err = 'Excel import: ' + e.message; } }
@@ -874,6 +894,7 @@ function archiveOld_(ss, sh) {                                     // ended even
 
 function prepArchive_(ss) {
   const sh = ss.getSheetByName(CONFIG.ARCHIVE_SHEET) || ss.insertSheet(CONFIG.ARCHIVE_SHEET);
+  placeDomainColumn_(sh);
   ensureColumns_(sh, HEADERS.concat(['archivedOn']));
   sh.getRange(1, 1, 1, sh.getLastColumn()).setFontWeight('bold').setBackground('#e6f4f1');
   sh.setFrozenRows(1);

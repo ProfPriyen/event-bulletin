@@ -57,7 +57,7 @@ News headlines rarely include dates or venues, so for each new item the script:
 4. **Assumes a deadline** only when the event date is known but no deadline is published: 1 day before the event (`ASSUME_DEADLINE_DAYS_BEFORE`). The event is then marked **Tentative**. This also applies when you approve a row or import Excel with a blank deadline.
 5. **Uses the place mentioned** when no venue is found, for example "Nirma University, Gujarat (venue to be confirmed)".
 
-Items with no event date anywhere wait in Pending Review, because the page needs a date to sort events and remove them when they end.
+**Only trustworthy items are added.** An item is written to the sheet only if at least one real detail was found: venue, registration deadline, start date or end date. An assumed deadline or a "venue to be confirmed" placeholder does not count. Items with nothing found are skipped (the Run Log shows how many) and looked at again on the next run, so you never have to check empty rows by hand. Items that have details but no event date wait in Pending Review, because the page needs a date to sort events and remove them when they end.
 
 ### What "checked" means for events found online
 
@@ -71,7 +71,7 @@ Every event published this way is marked **Tentative**, and you get an email lis
 
 ### Tentative events
 
-When `tentative` is **Yes**, the page shows a dashed amber **Tentative** badge. The card says "Verification required" and the details window asks students to check the official page before registering. These events also appear under the **Tentative** filter. Change it to **No** once you have confirmed the details, and the label disappears.
+`tentative` sits right after `status` and is **Yes by default**: new items, imported rows and approvals with a blank cell all count as Yes. When `tentative` is **Yes**, the page shows a dashed amber **Tentative** badge. The card says "Verification required" and the details window asks students to check the official page before registering. These events also appear under the **Tentative** filter. Change it to **No** once you have confirmed the details, and the label disappears.
 
 ### Removal
 
@@ -84,7 +84,7 @@ The page hides an event as soon as its last day ends (Indian time). The hourly r
 | File | Purpose |
 |---|---|
 | `index.html` | The bulletin page served by GitHub Pages. Self-contained: its own CSS, no build step. |
-| `Code.gs` | Google Apps Script (v3.2) to paste into the sheet: search, detail filling, checks, auto-publish, Excel import, archiving, email digest. |
+| `Code.gs` | Google Apps Script (v3.3) to paste into the sheet: search, detail filling, checks, auto-publish, Excel import, archiving, email digest. |
 | `seed_events.csv` | Current list of 7 Ahmedabad–Gandhinagar events (checked 13 Dec 2026), 5 marked Tentative. Import it into the Events tab. |
 | `README.md` | This guide. |
 
@@ -107,7 +107,7 @@ You need one Google account (it owns the sheet and script; a department account 
 2. **File → Import → Upload** and choose `seed_events.csv`.
 3. Choose **Replace data at selected cell**, untick **Convert text to numbers, dates and formulas**, and click **Import data**.
 4. You should see 7 rows with `Published` in `status`, dates such as `14-01-2027` and a `tentative` column.
-5. Run **Event Bulletin → 1. Set up / repair sheets** again. It adds any missing columns at the end without moving data, and restores the dropdowns.
+5. Run **Event Bulletin → 1. Set up / repair sheets** again. It puts `tentative` right after `status` and `domain` right after `category` (moving existing columns with their data), adds any other missing columns and restores the dropdowns. This also updates an older sheet that had `tentative` at the end.
 
 ### Step 3: Publish the Events tab
 1. **File → Share → Publish to web**.
@@ -139,7 +139,7 @@ To add a college, add it as both a `place` and a `search_place`. To keep the foc
 1. **Set up** turned on two timers: the search (every 2 days, around 7 AM) and the hourly import + archive. It also created the Drive folder **Event Bulletin Inbox**.
 2. Click **Event Bulletin → Health check**. Both timers should say ON. It also shows the inbox link and whether AI is on.
 3. Optional: **Event Bulletin → Set AI key** and paste a Gemini key.
-4. Click **Event Bulletin → Fetch new events now** to try it. The message shows how many were published, held and given details. Check **Run Log** for any failed source.
+4. Click **Event Bulletin → Fetch new events now** to try it. The message shows how many were published, held for review and skipped for having no venue or dates. Check **Run Log** for any failed source.
 
 ### Step 7: Put the page on GitHub Pages
 1. On github.com create a **public** repository (for example `event-bulletin`). A free account publishes Pages only from public repositories. Nothing in these files is secret.
@@ -175,6 +175,7 @@ Nothing is required day to day. When you want to:
 |---|---|
 | `id` | Filled automatically. |
 | `status` | Only `Published` rows appear on the page. Others: `Draft`, `Rejected`, `Archived`. |
+| `tentative` | Right after `status`. `Yes` (default, also when blank) or `No`. Set **No** after checking the official page (see section 1). |
 | `title` | **Required.** |
 | `host`, `venue` | Organiser and place. Filled automatically when found. |
 | `eventStart`, `eventEnd` | **`eventStart` required.** `14-01-2027`, `14/01/2027` or `2027-01-14`. Leave `eventEnd` blank for one-day events. |
@@ -184,7 +185,6 @@ Nothing is required day to day. When you want to:
 | `audience`, `fee`, `summary`, `description`, `prizes`, `notes` | Optional text for the card and the details window. A team size in brackets in `audience`, such as "(teams of 2-4)", appears as a badge. |
 | `tracks` | Comma-separated topics. |
 | `sourceUrl` | Full `https://` link to the event page. Used for the **Event page** button. Without it, the page offers a Google search. |
-| `tentative` | `Yes` or `No` (see section 1). |
 | `eventDateText` | Optional extra column that replaces the date text shown, for example `6–7 Feb 2027 (online round 2 Jan)`. |
 
 Keep the date columns formatted as **Plain text** (Set up does this) so the sheet never converts your dates. Always write the day first: `04-12-2026` is 4 December.
@@ -238,7 +238,7 @@ After editing `Code.gs`, just save it in Apps Script. After uploading a new `ind
 | Event missing from a type filter | `category` is not one of the four names. |
 | Dates look wrong | Write the day first and keep the date columns as **Plain text** (Format → Number → Plain text). |
 | Excel file not imported | See **Run Log**. `.xlsx` needs the Drive API service (Setup step 1.3). The file needs `title` and `eventStart` columns. |
-| Many items held with "no event date found" | Normal for news headlines. Add Google Alerts feeds or a Gemini key, or fill the date and set `status` to Published. |
+| Few new items, many "skipped: no venue or dates found" in Run Log | Normal for news headlines: only items with real details are added. Add Google Alerts feeds or a Gemini key to find more details. |
 | "0 new candidates" every time | No new matches yet, or the words are missing from the `place` / `event` rows. Check **Run Log** and **Apps Script → Executions**. |
 | Page looks old after an upload | Reload with Ctrl+Shift+R. GitHub Pages can take 1–2 minutes. |
 | Google Sites embed is blank | Use **Insert → Embed → By URL** with the `github.io` address, and make sure the repository is public with Pages on. |
