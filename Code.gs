@@ -1,18 +1,22 @@
 /**
- * Event Bulletin - Backend (Google Apps Script)  |  v2.0
+ * Event Bulletin - Backend (Google Apps Script)  |  v3.1
  * (c) 2026 Prof. Priyen S. Patel. For educational use only.
  * ------------------------------------------------------------------------------
- * WHAT IT DOES (every FETCH_EVERY_HOURS hours, no human needed):
- *   1. Searches Google News by keyword (place x event type) and reads any Google Alerts feeds.
- *   2. Keeps only items that mention a Gujarat place AND an event word, drops noise and old items.
- *   3. Removes duplicates, guesses category and dates, and adds candidates to "Pending Review".
- *   4. Emails the owner a short digest when there is something new to review.
- *   5. Cleans up after itself (archives finished events, expires unreviewed drafts).
- * A person then approves each candidate (menu: Event Bulletin > Approve selected rows).
+ * FULLY AUTOMATIC PIPELINE
+ *   A. Every FETCH_EVERY_DAYS days: search Google News / Alerts, keep Gujarat event items, then
+ *      CHECK each one. Items that pass every check are published straight to "Events"
+ *      (AUTO_PUBLISH). The rest wait in "Pending Review" with the reason they were held.
+ *   B. Every hour: import any Excel / CSV / Google Sheet dropped in the Drive folder
+ *      "Event Bulletin Inbox", and move events whose last day has ended to "Archive".
+ *   C. In the sheet: set a Pending Review row's status to "Published" and it is checked and
+ *      moved to Events at once (no menu needed). Editing Events directly also works.
+ * The web page hides an event as soon as its last day ends, even before the hourly run.
+ * TENTATIVE: set the "tentative" column to Yes when dates are not yet confirmed. The page then shows a
+ * TENTATIVE badge and asks students to verify on the official site. Auto-published items are always Yes.
+ * DATES: 2027-01-14, 14-01-2027 and 14/01/2027 are all accepted (day first).
  *
- * TABS:  Events (published to the page) | Pending Review | Keywords (editable) | Run Log
- * KEYWORDS: after "Set up", edit the "Keywords" tab instead of this file. Values there replace
- *           the defaults below. Types: place, event, exclude, search_place, search_query, feed, domain, fetch_domain.
+ * TABS:  Events (published) | Pending Review | Archive | Keywords (editable) | Run Log
+ * KEYWORDS types: place, event, exclude, search_place, search_query, feed, domain, fetch_domain, trusted.
  */
 
 const CONFIG = {
@@ -66,12 +70,30 @@ const CONFIG = {
 
   // --- 4. Behaviour ---
   MAX_NEW_PER_RUN: 40,
-  FETCH_EVERY_HOURS: 6,                         // Apps Script allows 1, 2, 4, 6, 8 or 12
+  FETCH_EVERY_DAYS: 2,                          // how often the timer runs (1 = daily, 2 = every two days, 7 = weekly)
   SIMILARITY_LIMIT: 0.8,                        // title word-overlap above this = duplicate
-  ARCHIVE_AFTER_DAYS: 60,                       // published events that ended this long ago -> Archived
+  ARCHIVE_AFTER_DAYS: 0,                        // 0 = an event moves to Archive the day after its last day
+  PURGE_ARCHIVE_AFTER_DAYS: 365,                // Archive rows older than this are deleted for good (0 = keep forever)
   EXPIRE_DRAFTS_AFTER_DAYS: 30,                 // unreviewed candidates older than this -> Rejected
   PURGE_REJECTED_AFTER_DAYS: 120,               // rejected rows older than this are deleted
-  NOTIFY_EMAIL: 'me'                            // 'me' = sheet owner, '' = no email, or an address
+  NOTIFY_EMAIL: 'me',                           // 'me' = sheet owner, '' = no email, or an address
+  NOTIFY_MIN_NEW: 1,                            // send the digest when at least this many events are published or held
+  ARCHIVE_SHEET: 'Archive',
+
+  // --- 5. Automatic verification and publishing ---
+  // An auto-fetched item is published without a person only if ALL of these hold:
+  //   event date found and not past | registration deadline found, not past, not after the event |
+  //   source is a TRUSTED site, OR at least AUTO_PUBLISH_MIN_SOURCES different publishers report it.
+  AUTO_PUBLISH: true,                           // false = everything waits in Pending Review (old behaviour)
+  AUTO_PUBLISH_MIN_SOURCES: 2,
+  TRUSTED_SOURCES: ['internshala.com', 'unstop.com', 'devfolio.co', 'devpost.com', 'hackerearth.com', 'hack2skill.com',
+                    'konfhub.com', 'commudle.com', 'gdg.community.dev', 'meetup.com', 'knowafest.com', 'sih.gov.in',
+                    'aicte-india.org', 'ssipgujarat.in', 'gtu.ac.in', 'ac.in', 'edu.in', 'hackathon.odoo.com'],
+
+  // --- 6. Excel / CSV import from Google Drive ---
+  IMPORT_ENABLED: true,
+  IMPORT_FOLDER_NAME: 'Event Bulletin Inbox',    // created in your Drive by "Set up"; processed files go to its "Imported" subfolder
+  MAINTAIN_EVERY_HOURS: 1                        // how often import + archive run
 };
 
 const CATEGORIES = ['Hackathon', 'Conference', 'Meetup', 'Tech Fest / Expo'];
@@ -80,24 +102,29 @@ const DOMAINS = ['Computer / IT', 'Electrical / Electronics', 'Mechanical / Auto
 // "domain" sits right next to "category". Existing sheets are migrated by setupSheets() without losing data.
 const BASE_HEADERS = ['id', 'status', 'title', 'host', 'venue', 'eventStart', 'eventEnd', 'deadline',
                       'category', 'domain', 'audience', 'fee', 'summary', 'description', 'prizes', 'tracks', 'notes', 'sourceUrl'];
-const HEADERS = BASE_HEADERS;
-const PENDING_HEADERS = BASE_HEADERS.concat(['foundOn']);
+const HEADERS = BASE_HEADERS.concat(['tentative']);   // new columns are added at the END of existing sheets
+const PENDING_HEADERS = HEADERS.concat(['foundOn']);
+const YES_NO = ['Yes', 'No'];
 const KEYWORD_TYPES = { place: 'PLACE_WORDS', event: 'EVENT_WORDS', exclude: 'EXCLUDE_WORDS',
                         search_place: 'SEARCH_PLACES', search_query: 'SEARCH_EXTRA_QUERIES', feed: 'FEEDS',
-                        domain: 'DOMAIN_RULES', fetch_domain: 'FETCH_DOMAINS' };
+                        domain: 'DOMAIN_RULES', fetch_domain: 'FETCH_DOMAINS', trusted: 'TRUSTED_SOURCES' };
+const DATE_COLS = ['eventStart', 'eventEnd', 'deadline', 'foundOn', 'archivedOn'];
 
 /* =============================== MENU =============================== */
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Event Bulletin')
     .addItem('1. Set up / repair sheets', 'setupSheets')
     .addItem('Fetch new events now', 'fetchFeeds')
+    .addItem('Import Excel inbox now', 'importInbox')
+    .addItem('Show Excel inbox folder link', 'showInbox')
+    .addItem('Archive ended events now', 'autoMaintain')
     .addItem('Fill blank domains', 'fillBlankDomains')
     .addSeparator()
     .addItem('Approve selected rows (in Pending Review)', 'approveSelected')
     .addItem('Reject selected rows (in Pending Review)', 'rejectSelected')
     .addSeparator()
-    .addItem('2. Turn on auto-fetch', 'installTrigger')
-    .addItem('Turn off auto-fetch', 'removeTrigger')
+    .addItem('2. Turn on automation', 'installTrigger')
+    .addItem('Turn off automation', 'removeTrigger')
     .addItem('Health check', 'healthCheck')
     .addToUi();
 }
@@ -116,23 +143,44 @@ function setupSheets() {
       .setFontWeight('bold').setBackground('#e6f4f1');
     log.setFrozenRows(1);
   }
+  if (CONFIG.IMPORT_ENABLED) inboxFolder_();                      // create the Drive inbox folder
   installTrigger();
-  toast_('Setup complete. Import seed_events.csv into "Events", then try "Fetch new events now".');
+  toast_('Setup complete. Automation is on. Drop Excel files into the "' + CONFIG.IMPORT_FOLDER_NAME + '" Drive folder.');
 }
 
 function prepSheet_(ss, name, headers) {
   const sh = ss.getSheetByName(name) || ss.insertSheet(name);
   placeDomainColumn_(sh);                                         // move/insert 'domain' next to 'category' first
-  sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#e6f4f1');
+  const head = ensureColumns_(sh, headers);
+  sh.getRange(1, 1, 1, head.length).setFontWeight('bold').setBackground('#e6f4f1');
   sh.setFrozenRows(1);
   const rows = Math.max(sh.getMaxRows() - 1, 1);
-  ['eventStart', 'eventEnd', 'deadline'].forEach(h => {          // keep dates as plain text
-    sh.getRange(2, headers.indexOf(h) + 1, rows, 1).setNumberFormat('@');
+  const col = h => head.indexOf(h) + 1;
+  ['eventStart', 'eventEnd', 'deadline', 'foundOn'].forEach(h => { // keep dates as plain text
+    if (col(h)) sh.getRange(2, col(h), rows, 1).setNumberFormat('@');
   });
-  setList_(sh.getRange(2, headers.indexOf('status') + 1, rows, 1), STATUSES);
-  setList_(sh.getRange(2, headers.indexOf('category') + 1, rows, 1), CATEGORIES);
-  setList_(sh.getRange(2, headers.indexOf('domain') + 1, rows, 1), DOMAINS);
+  setList_(sh.getRange(2, col('status'), rows, 1), STATUSES);
+  setList_(sh.getRange(2, col('category'), rows, 1), CATEGORIES);
+  setList_(sh.getRange(2, col('domain'), rows, 1), DOMAINS);
+  setList_(sh.getRange(2, col('tentative'), rows, 1), YES_NO);
   return sh;
+}
+
+// Writes headers on an empty sheet; on an existing sheet only appends the missing ones at the end,
+// so existing columns and their data never shift. Returns the final header row.
+function ensureColumns_(sh, headers) {
+  if (sh.getLastColumn() < 1 || !headerRow_(sh).some(String)) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    return headers.slice();
+  }
+  const head = headerRow_(sh);
+  const missing = headers.filter(h => head.indexOf(h) < 0);
+  if (missing.length) {
+    const start = head.length + 1;
+    if (sh.getMaxColumns() < start + missing.length - 1) sh.insertColumnsAfter(sh.getMaxColumns(), start + missing.length - 1 - sh.getMaxColumns());
+    sh.getRange(1, start, 1, missing.length).setValues([missing]);
+  }
+  return head.concat(missing);
 }
 
 function prepKeywords_(ss) {
@@ -142,7 +190,7 @@ function prepKeywords_(ss) {
     sh.setFrozenRows(1);
     sh.setColumnWidth(2, 380);
   }
-  sh.getRange(1, 4).setValue('Types: place, event, exclude, search_place, search_query, feed, domain ("Name = word, word"), fetch_domain (blank = all domains).')
+  sh.getRange(1, 4).setValue('Types: place, event, exclude, search_place, search_query, feed, domain ("Name = word, word"), fetch_domain (blank = all domains), trusted (site that can auto-publish, e.g. unstop.com).')
     .setFontStyle('italic');
   // Update the dropdown FIRST: an older sheet only allows the old types, so new rows would be rejected.
   setList_(sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 1), Object.keys(KEYWORD_TYPES));
@@ -187,6 +235,7 @@ function fetchFeeds() {
     const ss = SpreadsheetApp.getActive();
     const events = ss.getSheetByName(CONFIG.EVENTS_SHEET) || prepSheet_(ss, CONFIG.EVENTS_SHEET, HEADERS);
     const pending = ss.getSheetByName(CONFIG.PENDING_SHEET) || prepSheet_(ss, CONFIG.PENDING_SHEET, PENDING_HEADERS);
+    ensureColumns_(events, HEADERS); ensureColumns_(pending, PENDING_HEADERS);
     const cfg = getSettings_();
     const sources = buildSources_(cfg);
     if (!sources.length) { toast_('No keywords or feeds configured. Check the Keywords tab.'); return; }
@@ -196,30 +245,48 @@ function fetchFeeds() {
       domains: parseDomainRules_(cfg.DOMAIN_RULES), fetchDomains: cfg.FETCH_DOMAINS,
       exclude: cfg.EXCLUDE_WORDS.length ? wordRegex_(cfg.EXCLUDE_WORDS) : null
     };
-    const known = existingKeys_(events, pending);
+    const known = existingKeys_(events, pending, ss.getSheetByName(CONFIG.ARCHIVE_SHEET));
     const today = ymd_(new Date());
     const added = [], errors = [];
     let seen = 0;
 
+    const pool = [];                                              // every relevant item seen, for cross-checking
     fetchSources_(sources).forEach(r => {
       if (r.error) { errors.push(r.source.label + ': ' + r.error); return; }
       r.items.forEach(it => {
         seen++;
+        const hay = it.title + ' ' + it.summary;
+        if (filt.place.test(hay) && filt.event.test(hay)) pool.push(it);
         if (added.length >= CONFIG.MAX_NEW_PER_RUN) return;
         const row = candidate_(it, r.source, filt, known, today);
         if (row) added.push(row);
       });
     });
 
-    if (added.length) {
-      const values = added.map(row => PENDING_HEADERS.map(h => row[h] || ''));
-      pending.getRange(pending.getLastRow() + 1, 1, values.length, PENDING_HEADERS.length).setValues(values);
-    }
-    archiveOld_(events);
+    const publish = [], hold = [];
+    added.forEach(row => {
+      const v = verify_(row, pool, cfg.TRUSTED_SOURCES, today);
+      if (CONFIG.AUTO_PUBLISH && v.ok) {
+        row.notes = 'Auto-published after checks (' + v.why + '). ' + row.notes;
+        row.tentative = 'Yes';
+        publish.push(row);
+      } else {
+        row.notes = (v.problems.length ? 'Held: ' + v.problems.join('; ') + '. ' : '') + row.notes;
+        hold.push(row);
+      }
+    });
+    const pHead = headerRow_(pending);
+    if (hold.length) writeRows_(pending, pHead, hold.map(row => pHead.map(h => row[h] || '')));
+    if (publish.length) publishRecords_(ss, publish);
+    archiveOld_(ss, events);
+    purgeArchive_(ss);
     cleanupPending_(pending, today);
-    writeLog_(ss, sources.length, seen, added.length, errors, (Date.now() - t0) / 1000);
-    if (added.length) notify_(added);
-    toast_(added.length + ' new candidate(s) added.' + (errors.length ? ' ' + errors.length + ' source(s) failed, see Run Log.' : ''));
+    let imp = null;
+    if (CONFIG.IMPORT_ENABLED) { try { imp = importInbox_(ss); } catch (e) { errors.push('Excel import: ' + e.message); } }
+    writeLog_(ss, sources.length, seen, added.length, errors, (Date.now() - t0) / 1000, publish.length);
+    if (added.length >= CONFIG.NOTIFY_MIN_NEW) notify_(publish, hold);
+    toast_(publish.length + ' published, ' + hold.length + ' held for review.' + (imp && imp.files ? ' Excel: ' + importSummary_(imp) + '.' : '') +
+           (errors.length ? ' ' + errors.length + ' problem(s), see Run Log.' : ''));
   } finally {
     lock.releaseLock();
   }
@@ -269,20 +336,23 @@ function parseFeed_(xml) {
       const link = e.getChild('link', ns), content = e.getChild('content', ns) || e.getChild('summary', ns);
       items.push({
         title: clean_(e.getChildText('title', ns)),
-        url: realUrl_(link ? link.getAttribute('href').getValue() : ''),
+        url: realUrl_(link && link.getAttribute('href') ? link.getAttribute('href').getValue() : ''),
         summary: clean_(content ? content.getText() : ''),
         published: toDate_(e.getChildText('published', ns) || e.getChildText('updated', ns)), publisher: ''
       });
+      items[items.length - 1].domain = host_(items[items.length - 1].url);
     });
   } else {                                                        // RSS 2.0 (Google News)
     const ch = root.getChild('channel');
     (ch ? ch.getChildren('item') : []).forEach(e => {
       const pub = clean_(e.getChildText('source') || '');
+      const srcEl = e.getChild('source'), srcUrl = srcEl && srcEl.getAttribute('url') ? srcEl.getAttribute('url').getValue() : '';
       let title = clean_(e.getChildText('title'));
       if (pub && title.slice(-(pub.length + 3)) === ' - ' + pub) title = title.slice(0, -(pub.length + 3));
       items.push({
         title: title, url: realUrl_(e.getChildText('link') || ''),
-        summary: clean_(e.getChildText('description') || ''), published: toDate_(e.getChildText('pubDate')), publisher: pub
+        summary: clean_(e.getChildText('description') || ''), published: toDate_(e.getChildText('pubDate')), publisher: pub,
+        domain: host_(srcUrl || e.getChildText('link') || '')
       });
     });
   }
@@ -303,15 +373,53 @@ function candidate_(it, source, filt, known, today) {
   const g = guessDates_(hay, it.published || new Date());
   if (g && (g.end || g.start) < today) return null;               // event already over
 
+  const dl = guessDeadline_(hay, it.published || new Date());
   known.urls[it.url] = true; known.titles.push(words_(it.title));
   return {
     status: 'Draft', title: it.title, category: guessCategory_(hay), domain: domain,
-    eventStart: g ? g.start : '', eventEnd: g ? g.end : '', summary: it.summary.slice(0, 300),
+    eventStart: g ? g.start : '', eventEnd: g ? g.end : '', deadline: dl, summary: it.summary.slice(0, 300),
+    _site: it.domain || '',
     notes: 'Auto-fetched (' + source.label + (it.publisher ? ', ' + it.publisher : '') + '). ' +
-           (g ? 'Dates were guessed from the text. ' : '') + 'Verify dates, venue and deadline on the source page.',
+           (g || dl ? 'Dates were read from the text. ' : '') + 'Check venue and fee on the source page.',
     sourceUrl: it.url, foundOn: today
   };
 }
+
+// Finds "deadline: Dec 20", "last date to register is 20 Dec 2026", "register by Jan 5" ... -> yyyy-MM-dd or ''.
+function guessDeadline_(text, ref) {
+  const re = /(deadline|last date|register (?:by|before)|registrations? (?:close|closes|closing|ends?|open till|till)|apply (?:by|before)|submit (?:by|before)|submission deadline)/ig;
+  let m;
+  while ((m = re.exec(text))) {
+    const g = guessDates_(text.slice(m.index + m[0].length, m.index + m[0].length + 45), ref);
+    if (g) return g.start;
+  }
+  return '';
+}
+
+// The automatic "verification". Returns { ok, why, problems[] }.
+function verify_(row, pool, trusted, today) {
+  const problems = [];
+  if (!row.eventStart) problems.push('no event date found');
+  else if ((row.eventEnd || row.eventStart) < today) problems.push('event is over');
+  if (!row.deadline) problems.push('no registration deadline found');
+  else if (row.deadline.slice(0, 10) < today) problems.push('deadline has passed');
+  else if (row.deadline.slice(0, 10) > (row.eventEnd || row.eventStart || '9999')) problems.push('deadline is after the event');
+  if (CATEGORIES.indexOf(row.category) < 0) problems.push('unknown category');
+
+  const w = words_(row.title), pubs = {};
+  pool.forEach(it => { if (jaccard_(w, words_(it.title)) >= 0.5) pubs[String(it.domain || it.publisher || it.url).toLowerCase()] = true; });
+  const nSrc = Object.keys(pubs).length;
+  const site = trustedSite_(row._site, trusted);
+  if (!site && nSrc < CONFIG.AUTO_PUBLISH_MIN_SOURCES)
+    problems.push('only ' + nSrc + ' source(s) and not a trusted site (' + (row._site || 'unknown') + ')');
+  return { ok: !problems.length, problems: problems, why: site ? 'trusted site ' + row._site : nSrc + ' independent sources' };
+}
+function trustedSite_(host, list) {
+  host = String(host || '').toLowerCase();
+  if (!host) return false;
+  return (list || []).some(t => { t = String(t).trim().toLowerCase().replace(/^\.+/, ''); return t && (host === t || host.slice(-(t.length + 1)) === '.' + t); });
+}
+function host_(u) { const m = String(u || '').match(/^https?:\/\/([^\/?#:]+)/i); return m ? m[1].toLowerCase().replace(/^www\./, '') : ''; }
 
 function guessCategory_(t) {
   t = t.toLowerCase();
@@ -397,39 +505,88 @@ function guessDomain_(text, rules) {                              // most keywor
 /* ====================== APPROVE / REJECT (menu) ====================== */
 function approveSelected() {
   const ctx = pendingSelection_(); if (!ctx) return;
-  const events = ctx.ss.getSheetByName(CONFIG.EVENTS_SHEET);
-  const head = ctx.pending.getRange(1, 1, 1, PENDING_HEADERS.length).getValues()[0];
-  let nextId = maxId_(events) + 1, moved = 0; const skipped = [];
+  const r = approveRows_(ctx.ss, ctx.pending, ctx.rows);
+  toast_(r.done + ' event(s) published.' + (r.skipped.length ? ' Skipped: ' + r.skipped.join('; ') : ''));
+}
 
-  for (let r = ctx.last; r >= ctx.first; r--) {                   // bottom-up so deletes don't shift rows
-    const vals = ctx.pending.getRange(r, 1, 1, head.length).getValues()[0];
-    const rec = {}; head.forEach((h, i) => rec[h] = fmt_(vals[i]));
-    const missing = ['title', 'eventStart', 'deadline'].filter(k => !String(rec[k]).trim());
-    if (CATEGORIES.indexOf(rec.category) < 0) missing.push('category');
-    if (DOMAINS.indexOf(rec.domain) < 0) rec.domain = CONFIG.DEFAULT_DOMAIN;
-    if (missing.length) { skipped.push('row ' + r + ' needs ' + missing.join(', ')); continue; }
+// Checks rows of Pending Review and moves the complete ones to Events. Returns { done, skipped[] }.
+function approveRows_(ss, pending, rows) {
+  const pHead = headerRow_(pending), recs = [], ok = [], skipped = [];
+  rows.slice().sort((a, b) => a - b).forEach(r => {
+    const vals = pending.getRange(r, 1, 1, pHead.length).getValues()[0];
+    const rec = {}; pHead.forEach((h, i) => { if (h) rec[h] = fmt_(vals[i]); });
+    const bad = checkRecord_(rec);
+    if (bad.length) { skipped.push('row ' + r + ' needs ' + bad.join(', ')); return; }
+    recs.push(rec); ok.push(r);
+  });
+  if (recs.length) publishRecords_(ss, recs);
+  ok.sort((a, b) => b - a).forEach(r => pending.deleteRow(r));     // bottom-up so rows don't shift
+  return { done: ok.length, skipped: skipped };
+}
+
+// Required fields for a published event. Also normalises category, domain and dates in place.
+function checkRecord_(rec) {
+  const missing = [];
+  ['eventStart', 'eventEnd', 'deadline'].forEach(k => rec[k] = normDate_(rec[k]));
+  ['title', 'eventStart', 'deadline'].forEach(k => { if (!String(rec[k] || '').trim()) missing.push(k); });
+  const cat = CATEGORIES.find(c => c.toLowerCase() === String(rec.category || '').trim().toLowerCase());
+  if (!cat) missing.push('category'); else rec.category = cat;
+  const dom = DOMAINS.find(d => d.toLowerCase() === String(rec.domain || '').trim().toLowerCase());
+  rec.domain = dom || CONFIG.DEFAULT_DOMAIN;
+  rec.tentative = /^(y|yes|true|1|tentative)$/i.test(String(rec.tentative || '').trim()) ? 'Yes' : 'No';
+  return missing;
+}
+
+// Appends records to Events with new ids and status Published.
+function publishRecords_(ss, recs) {
+  const events = ss.getSheetByName(CONFIG.EVENTS_SHEET), eHead = headerRow_(events);
+  let nextId = Math.max(maxId_(events), maxId_(ss.getSheetByName(CONFIG.ARCHIVE_SHEET))) + 1;
+  const rows = recs.map(rec => {
+    checkRecord_(rec);
     rec.id = nextId++; rec.status = 'Published';
-    events.appendRow(HEADERS.map(h => rec[h]));
-    ctx.pending.deleteRow(r); moved++;
-  }
-  toast_(moved + ' event(s) published.' + (skipped.length ? ' Skipped: ' + skipped.join('; ') : ''));
+    return eHead.map(h => (h && rec[h] != null) ? rec[h] : '');
+  });
+  writeRows_(events, eHead, rows);
+}
+
+// Simple trigger: choosing "Published" in the status column of Pending Review publishes the row.
+function onEdit(e) {
+  try {
+    const sh = e.range.getSheet();
+    if (sh.getName() !== CONFIG.PENDING_SHEET || e.range.getLastRow() < 2) return;
+    const col = headerRow_(sh).indexOf('status') + 1;
+    if (col < 1 || e.range.getColumn() > col || e.range.getLastColumn() < col) return;
+    const rows = [];
+    for (let r = Math.max(e.range.getRow(), 2); r <= e.range.getLastRow(); r++)
+      if (String(sh.getRange(r, col).getValue()).trim().toLowerCase() === 'published') rows.push(r);
+    if (!rows.length) return;
+    const res = approveRows_(e.source, sh, rows);
+    if (res.skipped.length) {                                     // put incomplete rows back to Draft
+      res.skipped.forEach(msg => { const r = +msg.match(/row (\d+)/)[1]; sh.getRange(r, col).setValue('Draft'); });
+      e.source.toast('Not published. ' + res.skipped.join('; '), 'Event Bulletin', 10);
+    } else e.source.toast(res.done + ' event(s) published.', 'Event Bulletin', 5);
+  } catch (err) { console.warn('onEdit: ' + err); }
 }
 
 function rejectSelected() {                                        // kept as "Rejected" so it is never fetched again
   const ctx = pendingSelection_(); if (!ctx) return;
-  const col = PENDING_HEADERS.indexOf('status') + 1;
-  ctx.pending.getRange(ctx.first, col, ctx.last - ctx.first + 1, 1).setValue('Rejected');
-  toast_((ctx.last - ctx.first + 1) + ' candidate(s) rejected.');
+  const col = headerRow_(ctx.pending).indexOf('status') + 1;
+  ctx.rows.forEach(r => ctx.pending.getRange(r, col).setValue('Rejected'));
+  toast_(ctx.rows.length + ' candidate(s) rejected.');
 }
 
+// Returns the selected data rows (several separate selections allowed), sorted bottom-up.
 function pendingSelection_() {
   const ss = SpreadsheetApp.getActive(), pending = ss.getSheetByName(CONFIG.PENDING_SHEET);
   if (!pending || !ss.getSheetByName(CONFIG.EVENTS_SHEET)) { toast_('Run "Set up / repair sheets" first.'); return null; }
   if (ss.getActiveSheet().getName() !== CONFIG.PENDING_SHEET) { toast_('Open "Pending Review" and select the rows first.'); return null; }
-  const range = ss.getActiveRange();
-  const first = Math.max(range.getRow(), 2), last = range.getRow() + range.getNumRows() - 1;
-  if (last < 2) { toast_('Select one or more rows below the header.'); return null; }
-  return { ss: ss, pending: pending, first: first, last: last };
+  const list = ss.getActiveRangeList(), last = pending.getLastRow(), set = {};
+  (list ? list.getRanges() : [ss.getActiveRange()]).forEach(rg => {
+    for (let r = Math.max(rg.getRow(), 2); r <= Math.min(rg.getLastRow(), last); r++) set[r] = true;
+  });
+  const rows = Object.keys(set).map(Number).sort((x, y) => y - x);
+  if (!rows.length) { toast_('Select one or more rows below the header.'); return null; }
+  return { ss: ss, pending: pending, rows: rows };
 }
 
 /* ============================ JSON WEB APP =========================== */
@@ -446,11 +603,35 @@ function doGet() {
 /* ============================== TRIGGER ============================== */
 function installTrigger() {
   removeTrigger();
-  ScriptApp.newTrigger('fetchFeeds').timeBased().everyHours(CONFIG.FETCH_EVERY_HOURS).create();
-  toast_('Auto-fetch is on: every ' + CONFIG.FETCH_EVERY_HOURS + ' hours.');
+  ScriptApp.newTrigger('fetchFeeds').timeBased().everyDays(CONFIG.FETCH_EVERY_DAYS).atHour(7).create();
+  ScriptApp.newTrigger('autoMaintain').timeBased().everyHours(CONFIG.MAINTAIN_EVERY_HOURS).create();
+  toast_('Automation is on: search every ' + CONFIG.FETCH_EVERY_DAYS + ' day(s) at about 7 AM; Excel import and archiving every ' +
+         CONFIG.MAINTAIN_EVERY_HOURS + ' hour(s).');
 }
 function removeTrigger() {
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'fetchFeeds').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => ['fetchFeeds', 'autoMaintain'].indexOf(t.getHandlerFunction()) > -1)
+    .forEach(t => ScriptApp.deleteTrigger(t));
+}
+
+// Hourly: import Excel inbox, archive ended events, tidy Pending Review.
+function autoMaintain() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try {
+    const ss = SpreadsheetApp.getActive(), events = ss.getSheetByName(CONFIG.EVENTS_SHEET);
+    const pending = ss.getSheetByName(CONFIG.PENDING_SHEET);
+    if (!events || !pending) return;
+    ensureColumns_(events, HEADERS); ensureColumns_(pending, PENDING_HEADERS);
+    let imp = null, err = '';
+    if (CONFIG.IMPORT_ENABLED) { try { imp = importInbox_(ss); } catch (e) { err = 'Excel import: ' + e.message; } }
+    const moved = archiveOld_(ss, events);
+    purgeArchive_(ss);
+    cleanupPending_(pending, ymd_(new Date()));
+    if ((imp && imp.files) || err) writeLog_(ss, 'Excel inbox', imp ? imp.rows : 0, imp ? imp.pending : 0,
+                                              (imp ? imp.errors : []).concat(err ? [err] : []), 0, imp ? imp.published : 0);
+    if (imp && imp.files) notifyImport_(imp);
+    toast_((imp && imp.files ? 'Excel: ' + importSummary_(imp) + '. ' : '') + moved + ' ended event(s) archived.' + (err ? ' ' + err : ''));
+  } finally { lock.releaseLock(); }
 }
 
 function healthCheck() {
@@ -458,9 +639,15 @@ function healthCheck() {
   const count = n => { const s = ss.getSheetByName(n); return s ? Math.max(s.getLastRow() - 1, 0) : 'missing'; };
   const log = ss.getSheetByName(CONFIG.LOG_SHEET);
   const last = log && log.getLastRow() > 1 ? log.getRange(log.getLastRow(), 1, 1, 5).getValues()[0].join('  |  ') : 'no runs yet';
-  const trig = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'fetchFeeds');
+  const handlers = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction());
+  const trig = handlers.indexOf('fetchFeeds') > -1, maint = handlers.indexOf('autoMaintain') > -1;
+  let inbox = 'off';
+  if (CONFIG.IMPORT_ENABLED) { try { inbox = inboxFolder_().getUrl(); } catch (e) { inbox = 'error: ' + e.message; } }
   SpreadsheetApp.getUi().alert('Event Bulletin - health check',
-    'Auto-fetch timer: ' + (trig ? 'ON' : 'OFF (use "Turn on auto-fetch")') + '\n' +
+    'Search timer: ' + (trig ? 'ON' : 'OFF (use "Turn on automation")') + '\n' +
+    'Hourly import + archive: ' + (maint ? 'ON' : 'OFF (use "Turn on automation")') + '\n' +
+    'Auto-publish: ' + (CONFIG.AUTO_PUBLISH ? 'ON (trusted site or ' + CONFIG.AUTO_PUBLISH_MIN_SOURCES + '+ sources)' : 'OFF') + '\n' +
+    'Excel inbox: ' + inbox + '\n' +
     'Search sources: ' + buildSources_(cfg).length + '\n' +
     'Rows in Events (all statuses): ' + count(CONFIG.EVENTS_SHEET) + '\n' +
     'Rows in Pending Review: ' + count(CONFIG.PENDING_SHEET) + '\n' +
@@ -469,58 +656,243 @@ function healthCheck() {
 }
 
 /* ============================ MAINTENANCE ============================ */
-function archiveOld_(sh) {                                         // finished events -> Archived
-  if (sh.getLastRow() < 2) return;
-  const head = sh.getRange(1, 1, 1, HEADERS.length).getValues()[0];
+function archiveOld_(ss, sh) {                                     // ended events -> Archive tab, removed from Events
+  if (sh.getLastRow() < 2) return 0;
+  const head = headerRow_(sh);
   const sCol = head.indexOf('status'), eCol = head.indexOf('eventEnd'), stCol = head.indexOf('eventStart');
-  const cutoff = Date.now() - CONFIG.ARCHIVE_AFTER_DAYS * 86400000;
-  sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS.length).getValues().forEach((r, i) => {
-    const d = new Date(String(fmt_(r[eCol]) || fmt_(r[stCol])).slice(0, 10));
-    if (String(r[sCol]).toLowerCase() === 'published' && !isNaN(d) && d.getTime() < cutoff) {
-      sh.getRange(i + 2, sCol + 1).setValue('Archived');
+  const today = ymd_(new Date());
+  const cutoff = ymd_(new Date(Date.now() - CONFIG.ARCHIVE_AFTER_DAYS * 86400000));  // archive when last day < cutoff
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getValues();
+  const move = [];
+  rows.forEach((r, i) => {
+    const st = String(r[sCol]).toLowerCase();
+    const last = normDate_(fmt_(r[eCol])) || normDate_(fmt_(r[stCol]));
+    if ((st === 'published' || st === 'archived') && last && last.slice(0, 10) < cutoff) {
+      const rec = {}; head.forEach((h, k) => { if (h) rec[h] = fmt_(r[k]); });
+      rec.status = 'Archived'; rec.archivedOn = today;
+      move.push({ row: i + 2, rec: rec });
     }
   });
+  if (!move.length) return 0;
+  const arc = prepArchive_(ss), aHead = headerRow_(arc);
+  writeRows_(arc, aHead, move.map(m => aHead.map(h => (h && m.rec[h] != null) ? m.rec[h] : '')));
+  move.reverse().forEach(m => sh.deleteRow(m.row));                // bottom-up so row numbers stay valid
+  return move.length;
+}
+
+function prepArchive_(ss) {
+  const sh = ss.getSheetByName(CONFIG.ARCHIVE_SHEET) || ss.insertSheet(CONFIG.ARCHIVE_SHEET);
+  ensureColumns_(sh, HEADERS.concat(['archivedOn']));
+  sh.getRange(1, 1, 1, sh.getLastColumn()).setFontWeight('bold').setBackground('#e6f4f1');
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+function purgeArchive_(ss) {                                       // erase very old history for good
+  const sh = ss.getSheetByName(CONFIG.ARCHIVE_SHEET);
+  if (!sh || sh.getLastRow() < 2 || !CONFIG.PURGE_ARCHIVE_AFTER_DAYS) return;
+  const col = headerRow_(sh).indexOf('archivedOn');
+  if (col < 0) return;
+  const vals = sh.getRange(2, col + 1, sh.getLastRow() - 1, 1).getValues();
+  const cutoff = Date.now() - CONFIG.PURGE_ARCHIVE_AFTER_DAYS * 86400000;
+  for (let i = vals.length - 1; i >= 0; i--) {
+    const d = new Date(String(fmt_(vals[i][0])).slice(0, 10));
+    if (!isNaN(d) && d.getTime() < cutoff) sh.deleteRow(i + 2);
+  }
 }
 
 function cleanupPending_(sh, today) {                              // expire stale drafts, purge old rejects
   if (sh.getLastRow() < 2) return;
-  const head = sh.getRange(1, 1, 1, PENDING_HEADERS.length).getValues()[0];
+  const head = headerRow_(sh);
   const sCol = head.indexOf('status'), fCol = head.indexOf('foundOn');
-  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, PENDING_HEADERS.length).getValues();
+  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getValues();
   const age = v => { const d = new Date(String(fmt_(v)).slice(0, 10)); return isNaN(d) ? 0 : (Date.now() - d.getTime()) / 86400000; };
   const drop = [];
   vals.forEach((r, i) => {
     const st = String(r[sCol]).toLowerCase(), a = age(r[fCol]);
+    const last = normDate_(fmt_(r[head.indexOf('eventEnd')])) || normDate_(fmt_(r[head.indexOf('eventStart')]));
     if (st === 'rejected' && a > CONFIG.PURGE_REJECTED_AFTER_DAYS) drop.push(i + 2);
-    else if ((st === 'draft' || st === '') && a > CONFIG.EXPIRE_DRAFTS_AFTER_DAYS) sh.getRange(i + 2, sCol + 1).setValue('Rejected');
+    else if ((st === 'draft' || st === '') && (a > CONFIG.EXPIRE_DRAFTS_AFTER_DAYS || (last && last.slice(0, 10) < today)))
+      sh.getRange(i + 2, sCol + 1).setValue('Rejected');
   });
   drop.reverse().forEach(r => sh.deleteRow(r));
 }
 
-function writeLog_(ss, nSources, seen, added, errors, secs) {
+function writeLog_(ss, nSources, seen, added, errors, secs, published) {
   const log = ss.getSheetByName(CONFIG.LOG_SHEET) || ss.insertSheet(CONFIG.LOG_SHEET);
-  log.appendRow([new Date(), nSources, seen, added, errors.join(' | ').slice(0, 500), Math.round(secs * 10) / 10]);
+  if (log.getRange(1, 7).getValue() !== 'published') log.getRange(1, 7).setValue('published').setFontWeight('bold').setBackground('#e6f4f1');
+  log.appendRow([new Date(), nSources, seen, added, errors.join(' | ').slice(0, 500), Math.round(secs * 10) / 10, published || 0]);
   if (log.getLastRow() > 300) log.deleteRows(2, log.getLastRow() - 250);
 }
 
-function notify_(added) {
+function sendMail_(subject, body) {
   let to = CONFIG.NOTIFY_EMAIL;
   if (!to) return;
   try {
     if (to === 'me') to = Session.getEffectiveUser().getEmail();
-    const list = added.slice(0, 15).map(r => '- ' + r.title + (r.eventStart ? ' (' + r.eventStart + ')' : '')).join('\n');
-    MailApp.sendEmail(to, 'Event Bulletin: ' + added.length + ' new candidate(s) to review',
-      added.length + ' new event candidate(s) are waiting in "Pending Review":\n\n' + list +
-      (added.length > 15 ? '\n...and ' + (added.length - 15) + ' more' : '') +
-      '\n\nOpen the sheet, check each source link, fill in missing dates, then approve:\n' + SpreadsheetApp.getActive().getUrl());
+    MailApp.sendEmail(to, subject, body + '\n\nSheet: ' + SpreadsheetApp.getActive().getUrl());
   } catch (e) { console.warn('Email not sent: ' + e); }            // never let email problems stop a run
+}
+function list_(rows) {
+  return rows.slice(0, 15).map(r => '- ' + r.title + (r.eventStart ? ' (' + r.eventStart + ')' : '') + (r.sourceUrl ? '\n  ' + r.sourceUrl : '')).join('\n') +
+         (rows.length > 15 ? '\n...and ' + (rows.length - 15) + ' more' : '');
+}
+function notify_(published, held) {
+  sendMail_('Event Bulletin: ' + published.length + ' published, ' + held.length + ' to review',
+    (published.length ? 'PUBLISHED AUTOMATICALLY (passed all checks; open the link to spot-check):\n' + list_(published) + '\n\n' : '') +
+    (held.length ? 'HELD IN "Pending Review" (reason is in the notes column):\n' + list_(held) + '\n\nFill in what is missing and set status to Published.' : ''));
+}
+function notifyImport_(imp) {
+  sendMail_('Event Bulletin: Excel import - ' + importSummary_(imp),
+    'Files: ' + imp.names.join(', ') + '\n' + importSummary_(imp) + (imp.errors.length ? '\n\nProblems:\n' + imp.errors.join('\n') : ''));
+}
+
+/* ======================= EXCEL / CSV IMPORT ========================= */
+// Accepts .xlsx (needs the Drive API service), .csv and Google Sheets dropped in the inbox folder.
+// Columns are matched by name (same headers as the Events tab; order and extra columns don't matter).
+// Every tab with "title" and "eventStart" headers is read. Per row:
+//   status Archived / Rejected -> ignored
+//   same title or sourceUrl already in Events -> that row is UPDATED with the non-empty cells
+//   status Published (or blank) and complete and not over -> published to Events
+//   anything else -> Pending Review with the reason
+function importInbox() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) { toast_('Busy, try again in a minute.'); return; }
+  try {
+    const imp = importInbox_(SpreadsheetApp.getActive());
+    toast_(imp.files ? importSummary_(imp) + (imp.errors.length ? ' Problems: ' + imp.errors.join('; ') : '') : 'No new files in the inbox folder.');
+  } finally { lock.releaseLock(); }
+}
+function showInbox() {
+  SpreadsheetApp.getUi().alert('Excel inbox folder', 'Drop .xlsx, .csv or Google Sheets files here:\n' + inboxFolder_().getUrl() +
+    '\n\nThey are imported within ' + CONFIG.MAINTAIN_EVERY_HOURS + ' hour(s), then moved to the "Imported" subfolder.', SpreadsheetApp.getUi().ButtonSet.OK);
+}
+function inboxFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  let f = null;
+  const id = props.getProperty('INBOX_ID');
+  if (id) { try { f = DriveApp.getFolderById(id); if (f.isTrashed()) f = null; } catch (e) { f = null; } }
+  if (!f) {
+    const it = DriveApp.getFoldersByName(CONFIG.IMPORT_FOLDER_NAME);
+    f = it.hasNext() ? it.next() : DriveApp.createFolder(CONFIG.IMPORT_FOLDER_NAME);
+    props.setProperty('INBOX_ID', f.getId());
+  }
+  return f;
+}
+function importSummary_(imp) {
+  return imp.files + ' file(s): ' + imp.published + ' published, ' + imp.updated + ' updated, ' + imp.pending + ' to review, ' + imp.skipped + ' skipped';
+}
+
+function importInbox_(ss) {
+  const res = { files: 0, names: [], rows: 0, published: 0, updated: 0, pending: 0, skipped: 0, errors: [] };
+  const inbox = inboxFolder_();
+  const doneIt = inbox.getFoldersByName('Imported'), done = doneIt.hasNext() ? doneIt.next() : inbox.createFolder('Imported');
+  const files = inbox.getFiles();
+  while (files.hasNext()) {
+    const f = files.next(), name = f.getName(), mt = f.getMimeType();
+    let tables;
+    try {
+      if (mt === MimeType.CSV || /\.csv$/i.test(name)) tables = [Utilities.parseCsv(f.getBlob().getDataAsString('UTF-8'))];
+      else if (mt === MimeType.GOOGLE_SHEETS) tables = readBook_(SpreadsheetApp.openById(f.getId()));
+      else if (mt === MimeType.MICROSOFT_EXCEL || /\.xlsx?$/i.test(name)) tables = readExcel_(f);
+      else continue;                                                // not a data file: leave it alone
+      importTables_(ss, tables, name, res);
+      res.files++; res.names.push(name);
+      f.moveTo(done);
+    } catch (e) { res.errors.push(name + ': ' + e.message); }
+  }
+  return res;
+}
+function readExcel_(file) {
+  if (typeof Drive === 'undefined') throw new Error('turn on the Drive API service (Apps Script > Services > Drive API) to read .xlsx files');
+  let id;
+  if (Drive.Files.create) id = Drive.Files.create({ name: 'tmp-import ' + file.getName(), mimeType: MimeType.GOOGLE_SHEETS }, file.getBlob()).id;
+  else id = Drive.Files.insert({ title: 'tmp-import ' + file.getName(), mimeType: MimeType.GOOGLE_SHEETS }, file.getBlob(), { convert: true }).id;
+  try { return readBook_(SpreadsheetApp.openById(id)); }
+  finally { DriveApp.getFileById(id).setTrashed(true); }
+}
+function readBook_(book) {
+  return book.getSheets().filter(sh => sh.getLastRow() > 1)
+    .map(sh => sh.getDataRange().getValues().map(r => r.map(fmt_)));
+}
+
+function importTables_(ss, tables, fileName, res) {
+  const events = ss.getSheetByName(CONFIG.EVENTS_SHEET), pending = ss.getSheetByName(CONFIG.PENDING_SHEET);
+  const eHead = headerRow_(events), pHead = headerRow_(pending);
+  const canon = {}; eHead.concat(['eventDateText', 'shortSummary']).forEach(h => { if (h) canon[key_(h)] = h; });
+  canon[key_('event date text')] = 'eventDateText';
+
+  // index of existing published rows for updates
+  const eVals = events.getLastRow() > 1 ? events.getRange(2, 1, events.getLastRow() - 1, eHead.length).getValues() : [];
+  const byKey = {};
+  eVals.forEach((r, i) => {
+    const t = key_(r[eHead.indexOf('title')]), u = String(r[eHead.indexOf('sourceUrl')] || '').trim();
+    if (t) byKey['t:' + t] = i + 2; if (u) byKey['u:' + u] = i + 2;
+  });
+  const known = existingKeys_(null, pending, ss.getSheetByName(CONFIG.ARCHIVE_SHEET));
+  const today = ymd_(new Date()), toPublish = [], toPending = [];
+
+  tables.forEach(t => {
+    if (!t || t.length < 2) return;
+    const head = t[0].map(h => canon[key_(h)] || '');
+    if (head.indexOf('title') < 0 || head.indexOf('eventStart') < 0) return;   // not an events table
+    t.slice(1).forEach(cells => {
+      const rec = {}; head.forEach((h, i) => { if (h && String(cells[i] == null ? '' : cells[i]).trim() !== '') rec[h] = String(cells[i]).trim(); });
+      if (!rec.title) return;
+      res.rows++;
+      const st = String(rec.status || '').toLowerCase();
+      if (st === 'archived' || st === 'rejected') { res.skipped++; return; }
+      if (rec.shortSummary && !rec.summary) rec.summary = rec.shortSummary;
+
+      const hit = byKey['u:' + (rec.sourceUrl || '')] || byKey['t:' + key_(rec.title)];
+      if (hit) { updateRow_(events, eHead, hit, rec); res.updated++; return; }
+      if (isDuplicate_({ url: rec.sourceUrl || '#none', title: rec.title }, known)) { res.skipped++; return; }
+      known.titles.push(words_(rec.title)); if (rec.sourceUrl) known.urls[rec.sourceUrl] = true;
+
+      const missing = checkRecord_(rec);
+      const over = rec.eventStart && (rec.eventEnd || rec.eventStart).slice(0, 10) < today;
+      if (over) { res.skipped++; return; }
+      if (!missing.length && (st === 'published' || st === '')) { toPublish.push(rec); res.published++; }
+      else {
+        rec.status = 'Draft'; rec.foundOn = today;
+        rec.notes = 'Imported from ' + fileName + (missing.length ? '. Missing: ' + missing.join(', ') : '. Marked Draft in the file') + '. ' + (rec.notes || '');
+        toPending.push(pHead.map(h => (h && rec[h] != null) ? rec[h] : ''));
+        res.pending++;
+      }
+    });
+  });
+  if (toPublish.length) publishRecords_(ss, toPublish);
+  if (toPending.length) writeRows_(pending, pHead, toPending);
+}
+// Overwrites an Events row with the non-empty values of rec (id and status are kept).
+function updateRow_(sh, head, row, rec) {
+  ['eventStart', 'eventEnd', 'deadline'].forEach(k => { if (rec[k]) rec[k] = normDate_(rec[k]); });
+  const range = sh.getRange(row, 1, 1, head.length), cur = range.getValues()[0].map(fmt_);
+  const out = head.map((h, i) => (h && h !== 'id' && h !== 'status' && rec[h] != null && rec[h] !== '') ? rec[h] : cur[i]);
+  DATE_COLS.forEach(h => { const c = head.indexOf(h); if (c > -1) sh.getRange(row, c + 1).setNumberFormat('@'); });
+  range.setValues([out]);
+}
+function key_(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+// Any common date text -> "yyyy-MM-dd" (or "yyyy-MM-dd HH:mm"). Day-first for dd/mm/yyyy (India). '' if unreadable.
+function normDate_(v) {
+  if (v instanceof Date) return fmt_(v);
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  const p2 = n => String(n).padStart(2, '0');
+  const ok = (y, m, d) => { const t = new Date(Date.UTC(+y, +m - 1, +d)); return t.getUTCMonth() === +m - 1 && t.getUTCDate() === +d; };
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if (!m) { const k = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})(?:\s+(\d{1,2}):(\d{2}))?/); if (k) m = [k[0], k[3], k[2], k[1], k[4], k[5]]; }
+  if (m) return ok(m[1], m[2], m[3]) ? m[1] + '-' + p2(m[2]) + '-' + p2(m[3]) + (m[4] ? ' ' + p2(m[4]) + ':' + m[5] : '') : '';
+  const g = guessDates_(s, new Date());
+  return g ? g.start : '';
 }
 
 /* ============================== HELPERS ============================== */
-function existingKeys_(events, pending) {                          // every status counts, so rejects never return
+function existingKeys_(events, pending, archive) {                          // every status counts, so rejects never return
   const k = { urls: {}, titles: [] };
-  [events, pending].forEach(sh => {
-    if (sh.getLastRow() < 2) return;
+  [events, pending, archive].forEach(sh => {
+    if (!sh || sh.getLastRow() < 2) return;
     const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
     const t = head.indexOf('title'), u = head.indexOf('sourceUrl');
     sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getValues().forEach(r => {
@@ -548,7 +920,7 @@ function jaccard_(a, b) {
   return inter / (A.size + B.size - inter);
 }
 function maxId_(sh) {
-  if (sh.getLastRow() < 2) return 0;
+  if (!sh || sh.getLastRow() < 2) return 0;
   return Math.max.apply(null, sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(r => Number(r[0]) || 0).concat([0]));
 }
 function clean_(s) {
@@ -564,9 +936,23 @@ function ymd_(d) { return Utilities.formatDate(d, CONFIG.TIMEZONE, 'yyyy-MM-dd')
 function iso_(d) { return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
 function fmt_(v) {                                                 // Date cells -> plain text
   if (v instanceof Date) {
-    const hasTime = v.getHours() || v.getMinutes();
+    const hasTime = Utilities.formatDate(v, CONFIG.TIMEZONE, 'HH:mm') !== '00:00';
     return Utilities.formatDate(v, CONFIG.TIMEZONE, hasTime ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
   }
   return v == null ? '' : v;
+}
+function headerRow_(sh) {
+  return sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(h => String(h).trim());
+}
+// Appends rows, formatting the date columns as plain text first so Sheets never turns
+// "2026-12-04" into a locale date (which the published CSV would then show as 04/12/2026).
+function writeRows_(sh, headers, values) {
+  if (!values.length) return;
+  const start = sh.getLastRow() + 1;
+  DATE_COLS.forEach(h => {
+    const c = headers.indexOf(h);
+    if (c > -1) sh.getRange(start, c + 1, values.length, 1).setNumberFormat('@');
+  });
+  sh.getRange(start, 1, values.length, headers.length).setValues(values);
 }
 function toast_(msg) { SpreadsheetApp.getActive().toast(msg, 'Event Bulletin', 8); }
