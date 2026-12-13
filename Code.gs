@@ -1,5 +1,5 @@
 /**
- * Event Bulletin - Backend (Google Apps Script)  |  v3.1
+ * Event Bulletin - Backend (Google Apps Script)  |  v3.2
  * (c) 2026 Prof. Priyen S. Patel. For educational use only.
  * ------------------------------------------------------------------------------
  * FULLY AUTOMATIC PIPELINE
@@ -14,6 +14,10 @@
  * TENTATIVE: set the "tentative" column to Yes when dates are not yet confirmed. The page then shows a
  * TENTATIVE badge and asks students to verify on the official site. Auto-published items are always Yes.
  * DATES: 2027-01-14, 14-01-2027 and 14/01/2027 are all accepted (day first).
+ * DETAILS: for each new item the script opens the event page and fills in dates, deadline, venue and
+ *   organiser (from the page's event data or its text). With a Gemini API key (menu: Set AI key) it
+ *   also asks Gemini to read the page. If only the deadline is missing, it is assumed to be
+ *   ASSUME_DEADLINE_DAYS_BEFORE day(s) before the event and the event is marked Tentative.
  *
  * TABS:  Events (published) | Pending Review | Archive | Keywords (editable) | Run Log
  * KEYWORDS types: place, event, exclude, search_place, search_query, feed, domain, fetch_domain, trusted.
@@ -90,6 +94,14 @@ const CONFIG = {
                     'konfhub.com', 'commudle.com', 'gdg.community.dev', 'meetup.com', 'knowafest.com', 'sih.gov.in',
                     'aicte-india.org', 'ssipgujarat.in', 'gtu.ac.in', 'ac.in', 'edu.in', 'hackathon.odoo.com'],
 
+  // --- 5b. Filling in missing details ---
+  BING_NEWS_ENABLED: true,                      // second news search whose links open the real article page
+  ENRICH_PAGES: true,                           // open each new item's page to read dates, deadline, venue, organiser
+  ENRICH_MAX_PER_RUN: 30,
+  ASSUME_DEADLINE_DAYS_BEFORE: 1,               // no deadline published -> this many days before the event (0 = never assume)
+  AI_MODEL: 'gemini-2.5-flash',                 // used only if a Gemini API key is set (menu: Set AI key)
+  AI_MAX_PER_RUN: 15,
+
   // --- 6. Excel / CSV import from Google Drive ---
   IMPORT_ENABLED: true,
   IMPORT_FOLDER_NAME: 'Event Bulletin Inbox',    // created in your Drive by "Set up"; processed files go to its "Imported" subfolder
@@ -126,6 +138,7 @@ function onOpen() {
     .addItem('2. Turn on automation', 'installTrigger')
     .addItem('Turn off automation', 'removeTrigger')
     .addItem('Health check', 'healthCheck')
+    .addItem('Set AI key (optional)', 'setAiKey')
     .addToUi();
 }
 
@@ -263,8 +276,12 @@ function fetchFeeds() {
       });
     });
 
+    let enriched = 0;
+    try { enriched = enrichCandidates_(added, filt, today); } catch (e) { errors.push('Details lookup: ' + e.message); }
     const publish = [], hold = [];
     added.forEach(row => {
+      if (row._over) return;                                     // page showed the event has already happened
+      assumeDeadline_(row);
       const v = verify_(row, pool, cfg.TRUSTED_SOURCES, today);
       if (CONFIG.AUTO_PUBLISH && v.ok) {
         row.notes = 'Auto-published after checks (' + v.why + '). ' + row.notes;
@@ -284,8 +301,8 @@ function fetchFeeds() {
     let imp = null;
     if (CONFIG.IMPORT_ENABLED) { try { imp = importInbox_(ss); } catch (e) { errors.push('Excel import: ' + e.message); } }
     writeLog_(ss, sources.length, seen, added.length, errors, (Date.now() - t0) / 1000, publish.length);
-    if (added.length >= CONFIG.NOTIFY_MIN_NEW) notify_(publish, hold);
-    toast_(publish.length + ' published, ' + hold.length + ' held for review.' + (imp && imp.files ? ' Excel: ' + importSummary_(imp) + '.' : '') +
+    if (publish.length + hold.length >= CONFIG.NOTIFY_MIN_NEW) notify_(publish, hold);
+    toast_(publish.length + ' published, ' + hold.length + ' held for review, details found for ' + enriched + '.' + (imp && imp.files ? ' Excel: ' + importSummary_(imp) + '.' : '') +
            (errors.length ? ' ' + errors.length + ' problem(s), see Run Log.' : ''));
   } finally {
     lock.releaseLock();
@@ -296,11 +313,16 @@ function buildSources_(cfg) {
   const src = [];
   if (CONFIG.SEARCH_ENABLED) {
     const terms = '(' + CONFIG.SEARCH_EVENT_TERMS.map(t => /\s/.test(t) ? '"' + t + '"' : t).join(' OR ') + ')';
-    cfg.SEARCH_PLACES.forEach(p => src.push({ label: 'News: ' + p, url: newsUrl_((/\s/.test(p) ? '"' + p + '"' : p) + ' ' + terms) }));
-    cfg.SEARCH_EXTRA_QUERIES.forEach(q => src.push({ label: 'News: ' + q, url: newsUrl_(q) }));
+    const queries = cfg.SEARCH_PLACES.map(p => ({ label: p, q: (/\s/.test(p) ? '"' + p + '"' : p) + ' ' + terms }))
+      .concat(cfg.SEARCH_EXTRA_QUERIES.map(q => ({ label: q, q: q })));
+    queries.forEach(x => src.push({ label: 'News: ' + x.label, url: newsUrl_(x.q) }));
+    if (CONFIG.BING_NEWS_ENABLED) queries.forEach(x => src.push({ label: 'Bing: ' + x.label, url: bingUrl_(x.q) }));
   }
   cfg.FEEDS.forEach((u, i) => src.push({ label: 'Alert ' + (i + 1), url: u }));
   return src;
+}
+function bingUrl_(query) {
+  return 'https://www.bing.com/news/search?q=' + encodeURIComponent(query) + '&format=rss&setlang=en-IN&cc=IN&qft=sortbydate%3d%221%22';
 }
 
 function newsUrl_(query) {
@@ -378,7 +400,7 @@ function candidate_(it, source, filt, known, today) {
   return {
     status: 'Draft', title: it.title, category: guessCategory_(hay), domain: domain,
     eventStart: g ? g.start : '', eventEnd: g ? g.end : '', deadline: dl, summary: it.summary.slice(0, 300),
-    _site: it.domain || '',
+    _site: it.domain || '', _hay: hay,
     notes: 'Auto-fetched (' + source.label + (it.publisher ? ', ' + it.publisher : '') + '). ' +
            (g || dl ? 'Dates were read from the text. ' : '') + 'Check venue and fee on the source page.',
     sourceUrl: it.url, foundOn: today
@@ -399,6 +421,8 @@ function guessDeadline_(text, ref) {
 // The automatic "verification". Returns { ok, why, problems[] }.
 function verify_(row, pool, trusted, today) {
   const problems = [];
+  if (row._aiNo) problems.push(row._aiNo);
+  if (row._over) problems.push('event is over');
   if (!row.eventStart) problems.push('no event date found');
   else if ((row.eventEnd || row.eventStart) < today) problems.push('event is over');
   if (!row.deadline) problems.push('no registration deadline found');
@@ -502,6 +526,172 @@ function guessDomain_(text, rules) {                              // most keywor
   return best;
 }
 
+/* ===================== FILLING IN MISSING DETAILS ===================== */
+// Opens each new item's page and fills blank fields. Returns how many items gained details.
+function enrichCandidates_(rows, filt, today) {
+  const todo = rows.filter(r => !/news\.google\.com/.test(r.sourceUrl)).slice(0, CONFIG.ENRICH_PAGES ? CONFIG.ENRICH_MAX_PER_RUN : 0);
+  const pages = {};
+  if (todo.length) {
+    const opts = { muteHttpExceptions: true, followRedirects: true,
+                   headers: { 'User-Agent': 'Mozilla/5.0 (compatible; EventBulletin/3.2)', 'Accept-Language': 'en-IN,en' } };
+    let resp = [];
+    try { resp = UrlFetchApp.fetchAll(todo.map(r => Object.assign({ url: r.sourceUrl }, opts))); } catch (e) { resp = []; }
+    todo.forEach((r, i) => {
+      const x = resp[i];
+      if (!x || x.getResponseCode() !== 200) return;
+      const type = String(x.getHeaders()['Content-Type'] || x.getHeaders()['content-type'] || '');
+      if (type && !/html/i.test(type)) return;
+      pages[r.sourceUrl] = x.getContentText().slice(0, 400000);
+    });
+  }
+  let n = 0;
+  rows.forEach(r => {
+    const before = [r.eventStart, r.deadline, r.venue, r.host].join('|');
+    const html = pages[r.sourceUrl];
+    let text = r._hay || '';
+    if (html) {
+      const ev = jsonLdEvent_(html);
+      if (ev) {
+        if (!r.eventStart && ev.start) r.eventStart = ev.start;
+        if (!r.eventEnd && ev.end) r.eventEnd = ev.end;
+        if (!r.venue && ev.venue) r.venue = ev.venue;
+        if (!r.host && ev.host) r.host = ev.host;
+      }
+      const meta = metaDescription_(html);
+      text = pageText_(html);
+      if (meta && (!r.summary || r.summary.length < 60 || r.summary === r.title)) r.summary = meta.slice(0, 300);
+      fillFromText_(r, meta + ' . ' + text, today);
+    }
+    r._text = (r.title + ' . ' + (r.summary || '') + ' . ' + text).slice(0, 12000);
+    if (!r.venue) r.venue = placeName_(r._hay || r.title, filt);
+    if ([r.eventStart, r.deadline, r.venue, r.host].join('|') !== before) n++;
+  });
+  n += aiFill_(rows.filter(r => !r.eventStart || !r.deadline || !r.host), today);
+  rows.forEach(r => {                                           // drop items that turned out to be over
+    if (r.eventStart && (r.eventEnd || r.eventStart) < today) r._over = true;
+    const c = guessCategory_(r.title + ' ' + (r.summary || ''));
+    r.category = c !== 'Meetup' ? c : guessCategory_(r._text || r.title);
+  });
+  return n;
+}
+
+// Reads schema.org Event data that most event platforms embed in their pages.
+function jsonLdEvent_(html) {
+  const re = /<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    let data; try { data = JSON.parse(m[1].trim()); } catch (e) { continue; }
+    const stack = [].concat(data);
+    while (stack.length) {
+      const o = stack.shift();
+      if (!o || typeof o !== 'object') continue;
+      if (o['@graph']) stack.push.apply(stack, [].concat(o['@graph']));
+      const type = [].concat(o['@type'] || []).join(' ');
+      if (!/Event|Hackathon/i.test(type) || !o.startDate) continue;
+      const loc = [].concat(o.location || [])[0] || {};
+      const addr = loc.address || {};
+      const venue = typeof loc === 'string' ? loc : [loc.name, typeof addr === 'string' ? addr : [addr.streetAddress, addr.addressLocality].filter(Boolean).join(', ')]
+        .filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+      const org = [].concat(o.organizer || [])[0];
+      return {
+        start: normDate_(String(o.startDate).slice(0, 10)), end: o.endDate ? normDate_(String(o.endDate).slice(0, 10)) : '',
+        venue: clean_(venue).slice(0, 150), host: clean_(org ? (typeof org === 'string' ? org : org.name || '') : '').slice(0, 120)
+      };
+    }
+  }
+  return null;
+}
+function metaDescription_(html) {
+  const m = html.match(/<meta[^>]+(?:name|property)=["'](?:og:)?description["'][^>]*content=["']([^"']+)["']/i) ||
+            html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:name|property)=["'](?:og:)?description["']/i);
+  return m ? clean_(m[1]) : '';
+}
+function pageText_(html) {
+  return clean_(html.replace(/<(script|style|noscript|svg|nav|footer|header)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr)>/gi, ' . ')).slice(0, 20000);
+}
+// Regex reading of page text: event dates near date words, deadline, venue, organiser.
+function fillFromText_(r, text, today) {
+  const ref = new Date();
+  const ok = g => g && g.start >= today && g.start <= ymd_(new Date(Date.now() + 400 * 86400000));
+  if (!r.eventStart) {
+    const re = /(event date|date of event|dates?\s*:|held on|will be held|scheduled (?:for|on)|takes place|happening on|starts? on|grand finale|from)\s*/ig;
+    let m, g = null;
+    while (!g && (m = re.exec(text))) { const t = guessDates_(text.slice(m.index + m[0].length, m.index + m[0].length + 60), ref); if (ok(t)) g = t; }
+    if (!g) { const t = guessDates_(text.slice(0, 4000), ref); if (ok(t)) g = t; }
+    if (g) { r.eventStart = g.start; if (!r.eventEnd && g.end !== g.start) r.eventEnd = g.end; }
+  }
+  if (!r.deadline) { const d = guessDeadline_(text, ref); if (d && d >= today) r.deadline = d; }
+  if (!r.venue) { const v = text.match(/\b(?:venue|location|place)\s*[:\-]\s*([^.|\n]{4,120})/i); if (v) r.venue = v[1].trim(); }
+  if (!r.host) {
+    const h = text.match(/\b(?:organi[sz]ed by|hosted by|presented by|organi[sz]er\s*[:\-])\s*(?:the\s)?([A-Z][^.|\n,;()]{3,100})/);
+    if (h) r.host = h[1].trim();
+  }
+}
+// "Ahmedabad", "Nirma University" ... -> a readable venue hint when nothing better is known.
+function placeName_(text, filt) {
+  const m = String(text).match(filt.place);
+  if (!m) return '';
+  const name = m[0].replace(/^[^a-z0-9]+/i, '').trim().replace(/\b\w/g, c => c.toUpperCase()).replace(/\bIit\b/, 'IIT').replace(/\bGtu\b/, 'GTU');
+  return /gujarat/i.test(name) ? 'Gujarat (venue to be confirmed)' : name + ', Gujarat (venue to be confirmed)';
+}
+// Deadline missing but event date known -> assume N days before and mark Tentative.
+function assumeDeadline_(r) {
+  const n = CONFIG.ASSUME_DEADLINE_DAYS_BEFORE;
+  if (!n || r.deadline || !r.eventStart) return;
+  const s = normDate_(r.eventStart);
+  if (!s) return;
+  const d = new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) - n * 86400000);
+  r.deadline = iso_(d);
+  r.tentative = 'Yes';
+  r.notes = 'Deadline not published; assumed ' + n + ' day(s) before the event. ' + (r.notes || '');
+}
+
+/* ---------- Optional: Gemini reads the page (key stored in Script Properties) ---------- */
+function aiKey_() { return PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') || ''; }
+function setAiKey() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('Gemini API key (optional)', 'Paste a key from aistudio.google.com to let the script read event pages with AI.\nLeave empty and press OK to turn AI off.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const k = r.getResponseText().trim();
+  if (k) PropertiesService.getScriptProperties().setProperty('GEMINI_API_KEY', k); else PropertiesService.getScriptProperties().deleteProperty('GEMINI_API_KEY');
+  toast_(k ? 'AI key saved. New items will be read by ' + CONFIG.AI_MODEL + '.' : 'AI turned off.');
+}
+function aiFill_(rows, today) {
+  const key = aiKey_();
+  if (!key || !rows.length) return 0;
+  let n = 0;
+  for (const r of rows.slice(0, CONFIG.AI_MAX_PER_RUN)) {
+    const prompt = 'Today is ' + today + ' (India). Read the text about a possible event and return JSON with keys: ' +
+      'is_student_event (boolean: a hackathon, tech fest, expo, conference, workshop or meetup students can join), ' +
+      'in_gujarat (boolean), host, venue, start, end, deadline (registration deadline), category ' +
+      '(one of "Hackathon", "Conference", "Meetup", "Tech Fest / Expo"). Dates as YYYY-MM-DD. ' +
+      'Use "" for anything the text does not state. Never guess or invent dates.\n\nTEXT:\n' + r._text;
+    let res;
+    try {
+      res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + CONFIG.AI_MODEL + ':generateContent', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
+        payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } })
+      });
+    } catch (e) { break; }
+    if (res.getResponseCode() === 429) break;                     // rate limit: try the rest next run
+    if (res.getResponseCode() !== 200) { console.warn('AI: HTTP ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 200)); break; }
+    let j;
+    try { j = JSON.parse(JSON.parse(res.getContentText()).candidates[0].content.parts[0].text); } catch (e) { continue; }
+    if (Array.isArray(j)) j = j[0] || {};
+    const before = [r.eventStart, r.deadline, r.venue, r.host].join('|');
+    const d = k => normDate_(j[k] || '');
+    if (!r.eventStart && d('start') >= today) r.eventStart = d('start');
+    if (!r.eventEnd && d('end')) r.eventEnd = d('end');
+    if (!r.deadline && d('deadline') >= today) r.deadline = d('deadline');
+    if ((!r.venue || /to be confirmed/.test(r.venue)) && j.venue) r.venue = clean_(j.venue).slice(0, 150);
+    if (!r.host && j.host) r.host = clean_(j.host).slice(0, 120);
+    if (j.is_student_event === false || j.in_gujarat === false) r._aiNo = j.is_student_event === false ? 'AI: not a student event' : 'AI: not in Gujarat';
+    if ([r.eventStart, r.deadline, r.venue, r.host].join('|') !== before) n++;
+    Utilities.sleep(800);
+  }
+  return n;
+}
+
 /* ====================== APPROVE / REJECT (menu) ====================== */
 function approveSelected() {
   const ctx = pendingSelection_(); if (!ctx) return;
@@ -528,6 +718,7 @@ function approveRows_(ss, pending, rows) {
 function checkRecord_(rec) {
   const missing = [];
   ['eventStart', 'eventEnd', 'deadline'].forEach(k => rec[k] = normDate_(rec[k]));
+  assumeDeadline_(rec);
   ['title', 'eventStart', 'deadline'].forEach(k => { if (!String(rec[k] || '').trim()) missing.push(k); });
   const cat = CATEGORIES.find(c => c.toLowerCase() === String(rec.category || '').trim().toLowerCase());
   if (!cat) missing.push('category'); else rec.category = cat;
@@ -648,6 +839,7 @@ function healthCheck() {
     'Hourly import + archive: ' + (maint ? 'ON' : 'OFF (use "Turn on automation")') + '\n' +
     'Auto-publish: ' + (CONFIG.AUTO_PUBLISH ? 'ON (trusted site or ' + CONFIG.AUTO_PUBLISH_MIN_SOURCES + '+ sources)' : 'OFF') + '\n' +
     'Excel inbox: ' + inbox + '\n' +
+    'AI details (Gemini): ' + (aiKey_() ? 'ON (' + CONFIG.AI_MODEL + ')' : 'off (optional: menu "Set AI key")') + '\n' +
     'Search sources: ' + buildSources_(cfg).length + '\n' +
     'Rows in Events (all statuses): ' + count(CONFIG.EVENTS_SHEET) + '\n' +
     'Rows in Pending Review: ' + count(CONFIG.PENDING_SHEET) + '\n' +
@@ -927,9 +1119,20 @@ function clean_(s) {
   return String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 }
-function realUrl_(u) {                                             // unwrap Google Alerts redirect links
-  const m = String(u).match(/[?&]url=([^&]+)/);
-  return m ? decodeURIComponent(m[1]) : String(u);
+function realUrl_(u) {                                             // unwrap Alerts / Bing redirects and old-style Google News links
+  u = String(u || '');
+  const m = u.match(/[?&]url=([^&]+)/i);
+  if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return u; } }
+  const g = u.match(/news\.google\.com\/(?:rss\/)?articles\/([A-Za-z0-9_-]+)/);
+  if (g) {
+    try {
+      const bytes = Utilities.base64DecodeWebSafe(g[1] + '==='.slice((g[1].length + 3) % 4));
+      const txt = bytes.map(b => (b >= 32 && b < 127) ? String.fromCharCode(b) : ' ').join('');
+      const h = txt.match(/https?:\/\/[^\s"'<>]+/);
+      if (h) return h[0];
+    } catch (e) {}
+  }
+  return u;
 }
 function toDate_(s) { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d : null; }
 function ymd_(d) { return Utilities.formatDate(d, CONFIG.TIMEZONE, 'yyyy-MM-dd'); }
