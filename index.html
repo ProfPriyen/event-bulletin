@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Event Bulletin · Ahmedabad &amp; Gandhinagar</title>
 <meta name="description" content="Hackathons, tech fests, conferences and meetups in Ahmedabad and Gandhinagar, with registration deadlines and faculty guidance.">
-<meta name="theme-color" content="#3a3a3a">
+<meta name="theme-color" content="#1f3a4d">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://docs.google.com https://*.googleusercontent.com https://script.google.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:title" content="Event Bulletin · Ahmedabad &amp; Gandhinagar">
@@ -17,11 +17,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&family=Lora:ital,wght@1,500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --board:rgb(58,58,58); --paper:#fff; --paper-2:#f5f8f9; --ink:#1c2b36; --ink-2:#4a5b66; --ink-3:#6b7c86;
+  --board:#b0bec5; --paper:#fff; --paper-2:#f5f8f9; --ink:#1c2b36; --ink-2:#4a5b66; --ink-3:#6b7c86;
   --rule:#d5dee3; --rule-2:#e6ecef; --slate:#1f3a4d; --teal:#0f766e; --teal-ink:#0b5d56; --teal-bg:#e3f4f1;
   --red:#b42318; --red-bg:#fdecea; --amber:#8a5a00; --amber-bg:#fff4d6; --amber-rule:#e2b54a;
   --r-lg:14px; --r-md:10px; --r-sm:7px;
-  --shadow:0 1px 2px rgba(0,0,0,.18),0 8px 22px -10px rgba(0,0,0,.55);
+  --shadow:0 1px 2px rgba(28,43,54,.06),0 6px 18px -8px rgba(28,43,54,.22);
   --sans:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --serif:Lora,Georgia,"Times New Roman",serif;
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -119,8 +119,8 @@ button{cursor:pointer}
 
 /* ---------- Results header ---------- */
 .results-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:2px 2px 0}
-.results-head h2{font-size:20px;font-weight:800;letter-spacing:-.01em;color:#fff}
-.results-head p{font-size:14px;color:#c9cfd3}
+.results-head h2{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.results-head p{font-size:14px;color:var(--ink-2)}
 .seg{display:inline-flex;padding:3px;background:var(--paper);border-radius:var(--r-sm);box-shadow:var(--shadow)}
 .seg button{min-height:34px;padding:4px 14px;border:0;border-radius:5px;background:none;font-size:14px;font-weight:600;color:var(--ink-2)}
 .seg button[aria-pressed=true]{background:var(--slate);color:#fff}
@@ -275,7 +275,7 @@ dialog[open]{animation:pop .18s ease-out}
         <p id="clock" aria-live="off"></p>
       </div>
       <h1>Event Bulletin</h1>
-      <p class="lede">Hackathons, tech fests, conferences and meetups.</p>
+      <p class="lede">Hackathons, tech fests, conferences and meetups for students, with live registration deadlines.</p>
     </div>
     <div class="mast-bar">
       <dl class="stats">
@@ -431,7 +431,7 @@ dialog[open]{animation:pop .18s ease-out}
  *  SETTINGS - the only part you normally edit
  * ===================================================================== */
 // Google Sheet "Publish to web" CSV link of the Events tab (or the Apps Script /exec link).
-const LIVE_FEED_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtgfrp8Jn5s3Om62iP_leqpRH9aT6KjtugYofm1VCJO44V0fm65aKRk0YG8U8HVtqx7YuQc7JS9nx-/pub?gid=1421032599&single=true&output=csv';
+const LIVE_FEED_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtgfrp8Jn5s3Om62iP_leqpRH9aT6KjtugYofm1VCJO44V0fm65aKRk0YG8U8HVtqx7YuQc7JS9nx-/pub?gid=1867028190&single=true&output=csv';
 const LIVE_REFRESH_MS = 10 * 60 * 1000;   // check the sheet every 10 minutes
 const HIDE_ENDED_EVENTS = true;            // remove an event from the page once its last day is over (IST)
 const DEFAULT_FIELD = 'Computer / IT';     // field shown first; students can switch to "All fields"
@@ -682,6 +682,7 @@ function cardHTML(ev) {
       <span class="badge badge--soft">${esc(ev.field)}</span>
       ${team ? `<span class="badge badge--soft">${esc(team)}</span>` : ''}
       ${/^free\b/i.test(ev.fee) ? '<span class="badge badge--soft">Free</span>' : ''}
+      ${/^online\b/i.test(ev.venue) ? '<span class="badge badge--soft">Online</span>' : ''}
     </div>
     ${ev.tentative ? '<p class="verify"><strong>Verification required.</strong> Dates are not yet confirmed. Open the details and check the official page before registering.</p>' : ''}
     ${ev.shortSummary ? `<p class="summary">${esc(ev.shortSummary)}</p>` : ''}
