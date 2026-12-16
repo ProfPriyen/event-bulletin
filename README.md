@@ -59,6 +59,26 @@ News headlines rarely include dates or venues, so for each new item the script:
 
 **Only trustworthy items are added.** An item is written to the sheet only if at least one real detail was found: venue, registration deadline, start date or end date. An assumed deadline or a "venue to be confirmed" placeholder does not count. Items with nothing found are skipped (the Run Log shows how many) and looked at again on the next run, so you never have to check empty rows by hand. Items that have details but no event date wait in Pending Review, because the page needs a date to sort events and remove them when they end.
 
+### Only student events
+
+Business and government events are not for students, even when they happen in Gandhinagar. Vibrant Gujarat Global Summit, investor summits, MoU signings, roadshows and trade fairs are on the `exclude` list. Items that are not hackathon-type (conferences, summits, meetups) must also mention students, colleges, universities, developers, IEEE/CSI or similar (`student` rows in the Keywords tab). A hackathon held *at* such a summit, like the Gujarat SpaceTech Hackathon finale, still counts.
+
+Existing sheets get the new exclude words added once, automatically. Rows the script added earlier that fail this rule are marked **Rejected** by the hourly cleanup (or **Remove duplicate events**), with the reason in `notes`. Rows you added yourself are never touched by this rule.
+
+### Duplicates
+
+The same event is often reported many times under different headlines. An item counts as a duplicate of an event already in the sheet (Events, Pending Review or Archive) or found earlier in the same run when:
+
+- the link is the same, or
+- the titles are nearly identical, or
+- they share the event's own name (a capitalised word such as "HackIEEE", "SpaceTech" or "Vibrant") and the dates match within 2 days, or one of them has no date yet. Generic words ("hackathon", "2027", "registration"), news words ("held", "inaugurate", "January", "countries"), venues ("Mahatma Mandir") and college or city names don't count as a name.
+
+The check runs twice: when an item is found, and again after its dates are filled in. Duplicates are never added. Every hour, and from **Event Bulletin → Remove duplicate events**, the script also cleans up any duplicates already in the sheet. It keeps the best copy (published, confirmed, most details) and marks the others **Rejected** with a note naming the copy it kept.
+
+### Online hackathons
+
+Online and virtual hackathons usually don't mention a Gujarat city, so they have their own rule. An item is accepted if it mentions an online word (`online`, `virtual`, `remote`, `hybrid`, `pan India` …) **and** a hackathon word (`hackathon`, `ideathon`, `datathon`, `coding challenge` …). The script also runs a few extra searches for national online hackathons. Such events get the venue **Online** (unless the page gives one) and an **Online** badge on the card. Edit the `online`, `online_event` and `online_query` rows in the Keywords tab, or set `ONLINE_ENABLED: false` in `Code.gs` to stay local only.
+
 ### What "checked" means for events found online
 
 An item is published without a person only if **all** of these hold:
@@ -84,7 +104,7 @@ The page hides an event as soon as its last day ends (Indian time). The hourly r
 | File | Purpose |
 |---|---|
 | `index.html` | The bulletin page served by GitHub Pages. Self-contained: its own CSS, no build step. |
-| `Code.gs` | Google Apps Script (v3.4) to paste into the sheet: search, detail filling, checks, auto-publish, Excel import, archiving, email digest. |
+| `Code.gs` | Google Apps Script (v3.6) to paste into the sheet: search, detail filling, checks, auto-publish, Excel import, archiving, email digest. |
 | `seed_events.csv` | Current list of 7 Ahmedabad–Gandhinagar events (checked 13 Dec 2026), 5 marked Tentative. Import it into the Events tab. |
 | `README.md` | This guide. |
 
@@ -133,6 +153,10 @@ You need one Google account (it owns the sheet and script; a department account 
 | `domain` | field tagging, as `Name = word, word`. The field with the most matching words wins |
 | `fetch_domain` | fields to bring in. Empty means all fields |
 | `trusted` | sites whose events may be auto-published on their own, for example `konfhub.com` |
+| `online` | words that mark an online event (accepted without a Gujarat place) |
+| `online_event` | event words an online item must also mention, for example `hackathon` |
+| `online_query` | extra searches for online events, for example `"online hackathon" India students` |
+| `student` | conferences, summits and meetups must mention one of these (for example `students`, `college`, `developers`) |
 
 To add a college, add it as both a `place` and a `search_place`. To keep the focus on Ahmedabad–Gandhinagar, delete other cities from `search_place`.
 
@@ -166,6 +190,7 @@ Nothing is required day to day. When you want to:
 - **Confirm a tentative event:** check the official page, correct anything wrong, then set `tentative` to **No**. In an Excel update, write **No**, because blank cells never overwrite existing values.
 - **Correct a live event:** edit its row in **Events**, or drop an Excel file with the same title or `sourceUrl`. Non-empty cells in the file replace the sheet values.
 - **Remove an event early:** set its `status` to `Archived` or `Rejected`.
+- **Remove duplicates now:** **Event Bulletin → Remove duplicate events**. The extra copies become Rejected, with a note naming the copy that was kept.
 - **Reject a candidate:** select its row(s) → **Event Bulletin → Reject selected rows**. It is never fetched again.
 
 ---
@@ -213,6 +238,8 @@ Keep the date columns formatted as **Plain text** (Set up does this) so the shee
 | Change how long history is kept | `PURGE_ARCHIVE_AFTER_DAYS` (`0` = forever) | `Code.gs` |
 | Change who receives the digest email | `NOTIFY_EMAIL` (`'me'`, an address, or `''` for none) | `Code.gs` |
 | Trust another site | Add a `trusted` row | Keywords tab |
+| Stop accepting online events | `ONLINE_ENABLED: false` | `Code.gs` |
+| Make duplicate matching stricter or looser | `SIMILARITY_LIMIT` (title overlap, default 0.8) | `Code.gs` |
 
 After editing `Code.gs`, just save it in Apps Script. After uploading a new `index.html`, reload the page with **Ctrl+Shift+R**.
 
@@ -237,6 +264,8 @@ After editing `Code.gs`, just save it in Apps Script. After uploading a new `ind
 | Page says "Offline, last updated …" | Publishing was stopped or the network failed. The page keeps showing the last list it loaded. |
 | Approved rows never reach the page | The tab you published must be the one named **Events**. If your tab is called `seed_events` (from importing the CSV as a new sheet), run **1. Set up / repair sheets**: it renames it to Events and moves in the rows from the other Events tab. |
 | Event not on the page | `status` must be `Published`, and `title` and `eventStart` must be filled. Also check the **Field** and **Month** filters, and that the event has not already ended. |
+| A business event (summit, investment, MoU) appeared | Run **Remove duplicate events**: it rejects such rows the script added. To block a specific event name, add an `exclude` row with it. |
+| The same event appears twice | Run **Event Bulletin → Remove duplicate events** (it also runs every hour). If two different events were merged by mistake, set the rejected one back to `Published` and give it a more specific title. |
 | Event missing from a type filter | `category` is not one of the four names. |
 | Dates look wrong | Write the day first and keep the date columns as **Plain text** (Format → Number → Plain text). |
 | Excel file not imported | See **Run Log**. `.xlsx` needs the Drive API service (Setup step 1.3). The file needs `title` and `eventStart` columns. |

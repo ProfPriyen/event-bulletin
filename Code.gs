@@ -1,5 +1,5 @@
 /**
- * Event Bulletin - Backend (Google Apps Script)  |  v3.4
+ * Event Bulletin - Backend (Google Apps Script)  |  v3.6
  * (c) 2026 Prof. Priyen S. Patel. For educational use only.
  * ------------------------------------------------------------------------------
  * FULLY AUTOMATIC PIPELINE
@@ -22,9 +22,23 @@
  *   also asks Gemini to read the page. If only the deadline is missing, it is assumed to be
  *   ASSUME_DEADLINE_DAYS_BEFORE day(s) before the event and the event is marked Tentative.
  *
+ * DUPLICATES: an item is the same event as an existing one when the URL matches, the titles are nearly
+ *   identical, or they share the event's distinctive name (e.g. "HackIEEE") with matching dates. Checked
+ *   before and after details are filled in; existing duplicates are cleaned up every hour (kept: the most
+ *   complete / confirmed copy; others become Rejected with a note).
+ * STUDENT RULE: business / government events (investment summits such as Vibrant Gujarat, MoUs,
+ *   roadshows) are excluded, and non-hackathon items must mention students, colleges or developers.
+ * ONLINE: online/virtual hackathons that mention no Gujarat place are also accepted (venue "Online").
+ *
  * TABS:  Events (published) | Pending Review | Archive | Keywords (editable) | Run Log
  * KEYWORDS types: place, event, exclude, search_place, search_query, feed, domain, fetch_domain, trusted.
  */
+
+// Business / government events that are not for students (added to "exclude"; also added once to an existing Keywords tab).
+const BUSINESS_EXCLUDES_ = ['vibrant gujarat summit', 'vibrant gujarat global summit', 'global summit', 'investor summit',
+  'investors summit', 'investment', 'investments', 'mou', 'mous', 'roadshow', 'road show',
+  'trade fair', 'trade show', 'business summit', 'partner country', 'delegation', 'b2b'];
+const KEYWORD_UPDATE_ID_ = 'kw-3.6';                              // bump when new default keywords must reach existing sheets
 
 const CONFIG = {
   EVENTS_SHEET: 'Events',
@@ -72,8 +86,20 @@ const CONFIG = {
   // Used when no domain keyword matches an event. Set to 'General' if you prefer.
   DEFAULT_DOMAIN: 'Computer / IT',
   EXCLUDE_WORDS: ['cricket', 'ipl', 'murder', 'arrested', 'accident', 'sensex', 'stock market', 'vacancy',
-                  'recruitment', 'admit card', 'result declared', 'election'],
+                  'recruitment', 'admit card', 'result declared', 'election'].concat(BUSINESS_EXCLUDES_),
+  // Items that are not hackathon-type must mention one of these, so business conferences stay out.
+  STUDENT_WORDS: ['student', 'students', 'college', 'colleges', 'university', 'universities', 'campus', 'engineering',
+                  'institute', 'school', 'youth', 'developer', 'developers', 'gdg', 'devfest', 'coding', 'programmers',
+                  'ieee', 'acm', 'csi', 'techfest', 'tech fest', 'fresher', 'freshers', 'innovators', 'researchers',
+                  'research scholars', 'faculty', 'b.tech', 'btech', 'mca', 'bca', 'diploma'],
   MAX_ITEM_AGE_DAYS: 45,                        // ignore stories older than this
+
+  // --- 3b. Online events (no Gujarat place needed) ---
+  ONLINE_ENABLED: true,
+  ONLINE_WORDS: ['online', 'virtual', 'remote', 'hybrid', 'pan india', 'pan-india', 'nationwide', 'across india'],
+  ONLINE_EVENT_WORDS: ['hackathon', 'codeathon', 'ideathon', 'datathon', 'buildathon', 'coding challenge', 'coding contest'],
+  ONLINE_QUERIES: ['"online hackathon" India students', '"virtual hackathon" India', 'national online hackathon registration open',
+                   'online ideathon OR datathon India students'],
 
   // --- 4. Behaviour ---
   MAX_NEW_PER_RUN: 40,
@@ -122,7 +148,9 @@ const PENDING_HEADERS = HEADERS.concat(['foundOn']);
 const YES_NO = ['Yes', 'No'];
 const KEYWORD_TYPES = { place: 'PLACE_WORDS', event: 'EVENT_WORDS', exclude: 'EXCLUDE_WORDS',
                         search_place: 'SEARCH_PLACES', search_query: 'SEARCH_EXTRA_QUERIES', feed: 'FEEDS',
-                        domain: 'DOMAIN_RULES', fetch_domain: 'FETCH_DOMAINS', trusted: 'TRUSTED_SOURCES' };
+                        domain: 'DOMAIN_RULES', fetch_domain: 'FETCH_DOMAINS', trusted: 'TRUSTED_SOURCES',
+                        online: 'ONLINE_WORDS', online_event: 'ONLINE_EVENT_WORDS', online_query: 'ONLINE_QUERIES',
+                        student: 'STUDENT_WORDS' };
 const DATE_COLS = ['eventStart', 'eventEnd', 'deadline', 'foundOn', 'archivedOn'];
 
 /* =============================== MENU =============================== */
@@ -134,6 +162,7 @@ function onOpen() {
     .addItem('Show Excel inbox folder link', 'showInbox')
     .addItem('Archive ended events now', 'autoMaintain')
     .addItem('Fill blank domains', 'fillBlankDomains')
+    .addItem('Remove duplicate events', 'removeDuplicates')
     .addSeparator()
     .addItem('Approve selected rows (in Pending Review)', 'approveSelected')
     .addItem('Publish all rows marked Published', 'publishMarked')
@@ -208,7 +237,7 @@ function prepKeywords_(ss) {
     sh.setFrozenRows(1);
     sh.setColumnWidth(2, 380);
   }
-  sh.getRange(1, 4).setValue('Types: place, event, exclude, search_place, search_query, feed, domain ("Name = word, word"), fetch_domain (blank = all domains), trusted (site that can auto-publish, e.g. unstop.com).')
+  sh.getRange(1, 4).setValue('Types: place, event, exclude, search_place, search_query, feed, domain ("Name = word, word"), fetch_domain (blank = all domains), trusted (site that can auto-publish, e.g. unstop.com), online / online_event / online_query (online hackathons).')
     .setFontStyle('italic');
   // Update the dropdown FIRST: an older sheet only allows the old types, so new rows would be rejected.
   setList_(sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 1), Object.keys(KEYWORD_TYPES));
@@ -216,11 +245,30 @@ function prepKeywords_(ss) {
     const types = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
     for (let i = types.length - 1; i >= 0; i--) if (String(types[i][0]).trim().toLowerCase() === 'topic') sh.deleteRow(i + 2);
   }
+  addKeywordUpdates_(sh);
   const have = {};                                                // add defaults only for types not present yet
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(r => have[String(r[0]).trim().toLowerCase()] = true);
   const rows = [];
   Object.keys(KEYWORD_TYPES).forEach(t => { if (!have[t]) (CONFIG[KEYWORD_TYPES[t]] || []).forEach(v => rows.push([t, v])); });
   if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 2).setValues(rows);
+}
+
+// Adds new default "exclude" words to an existing Keywords tab once (rows you delete later stay deleted).
+function addKeywordUpdates_(sh) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('KW_UPDATE') === KEYWORD_UPDATE_ID_ || sh.getLastRow() < 2) { props.setProperty('KW_UPDATE', KEYWORD_UPDATE_ID_); return; }
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+  const hasExclude = rows.some(r => String(r[0]).trim().toLowerCase() === 'exclude');
+  if (hasExclude) {
+    const have = rows.filter(r => String(r[0]).trim().toLowerCase() === 'exclude').map(r => String(r[1]).trim().toLowerCase());
+    const add = BUSINESS_EXCLUDES_.filter(w => have.indexOf(w) < 0).map(w => ['exclude', w]);
+    if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 2).setValues(add);
+  }
+  props.setProperty('KW_UPDATE', KEYWORD_UPDATE_ID_);
+}
+function ensureKeywords_(ss) {
+  const sh = ss.getSheetByName(CONFIG.KEYWORDS_SHEET);
+  if (sh && PropertiesService.getScriptProperties().getProperty('KW_UPDATE') !== KEYWORD_UPDATE_ID_) prepKeywords_(ss);
 }
 
 function setList_(range, list) {
@@ -275,6 +323,7 @@ function fetchFeeds() {
     const pending = ss.getSheetByName(CONFIG.PENDING_SHEET) || prepSheet_(ss, CONFIG.PENDING_SHEET, PENDING_HEADERS);
     [events, pending].forEach(placeDomainColumn_);
     ensureColumns_(events, HEADERS); ensureColumns_(pending, PENDING_HEADERS);
+    ensureKeywords_(ss);
     const cfg = getSettings_();
     const sources = buildSources_(cfg);
     if (!sources.length) { toast_('No keywords or feeds configured. Check the Keywords tab.'); return; }
@@ -282,7 +331,10 @@ function fetchFeeds() {
     const filt = {
       place: wordRegex_(cfg.PLACE_WORDS), event: wordRegex_(cfg.EVENT_WORDS),
       domains: parseDomainRules_(cfg.DOMAIN_RULES), fetchDomains: cfg.FETCH_DOMAINS,
-      exclude: cfg.EXCLUDE_WORDS.length ? wordRegex_(cfg.EXCLUDE_WORDS) : null
+      exclude: cfg.EXCLUDE_WORDS.length ? wordRegex_(cfg.EXCLUDE_WORDS) : null,
+      online: CONFIG.ONLINE_ENABLED && cfg.ONLINE_WORDS.length ? wordRegex_(cfg.ONLINE_WORDS) : null,
+      onlineEvent: wordRegex_(cfg.ONLINE_EVENT_WORDS),
+      student: cfg.STUDENT_WORDS.length ? wordRegex_(cfg.STUDENT_WORDS) : null
     };
     const known = existingKeys_(events, pending, ss.getSheetByName(CONFIG.ARCHIVE_SHEET));
     const today = ymd_(new Date());
@@ -295,7 +347,7 @@ function fetchFeeds() {
       r.items.forEach(it => {
         seen++;
         const hay = it.title + ' ' + it.summary;
-        if (filt.place.test(hay) && filt.event.test(hay)) pool.push(it);
+        if (relevant_(hay, filt)) pool.push(it);
         if (added.length >= CONFIG.MAX_NEW_PER_RUN) return;
         const row = candidate_(it, r.source, filt, known, today);
         if (row) added.push(row);
@@ -305,8 +357,13 @@ function fetchFeeds() {
     let enriched = 0;
     try { enriched = enrichCandidates_(added, filt, today); } catch (e) { errors.push('Details lookup: ' + e.message); }
     const publish = [], hold = [];
-    let skipped = 0;
+    let skipped = 0, dupes = 0;
+    const kept = [];                                             // second duplicate check, now that dates are known
     added.forEach(row => {
+      if (isSameEvent_(row, known.records) || kept.some(k => isSameEvent_(row, [recordOf_(k)]))) { dupes++; return; }
+      kept.push(row);
+    });
+    kept.forEach(row => {
       if (row._over) return;                                     // page showed the event has already happened
       if (!row._evidence) {                                      // nothing trustworthy found: don't add, retry next run
         skipped++;
@@ -332,9 +389,9 @@ function fetchFeeds() {
     cleanupPending_(pending, today);
     let imp = null;
     if (CONFIG.IMPORT_ENABLED) { try { imp = importInbox_(ss); } catch (e) { errors.push('Excel import: ' + e.message); } }
-    writeLog_(ss, sources.length, seen, publish.length + hold.length, errors.concat(skipped ? [skipped + ' skipped: no venue or dates found'] : []), (Date.now() - t0) / 1000, publish.length);
+    writeLog_(ss, sources.length, seen, publish.length + hold.length, errors.concat(skipped ? [skipped + ' skipped: no venue or dates found'] : [], dupes ? [dupes + ' duplicates ignored'] : []), (Date.now() - t0) / 1000, publish.length);
     if (publish.length + hold.length >= CONFIG.NOTIFY_MIN_NEW) notify_(publish, hold);
-    toast_(publish.length + ' published, ' + hold.length + ' held for review, ' + skipped + ' skipped (no venue or dates found).' + (imp && imp.files ? ' Excel: ' + importSummary_(imp) + '.' : '') +
+    toast_(publish.length + ' published, ' + hold.length + ' held for review, ' + skipped + ' skipped (no venue or dates found), ' + dupes + ' duplicate(s) ignored.' + (imp && imp.files ? ' Excel: ' + importSummary_(imp) + '.' : '') +
            (errors.length ? ' ' + errors.length + ' problem(s), see Run Log.' : ''));
   } finally {
     lock.releaseLock();
@@ -346,7 +403,8 @@ function buildSources_(cfg) {
   if (CONFIG.SEARCH_ENABLED) {
     const terms = '(' + CONFIG.SEARCH_EVENT_TERMS.map(t => /\s/.test(t) ? '"' + t + '"' : t).join(' OR ') + ')';
     const queries = cfg.SEARCH_PLACES.map(p => ({ label: p, q: (/\s/.test(p) ? '"' + p + '"' : p) + ' ' + terms }))
-      .concat(cfg.SEARCH_EXTRA_QUERIES.map(q => ({ label: q, q: q })));
+      .concat(cfg.SEARCH_EXTRA_QUERIES.map(q => ({ label: q, q: q })))
+      .concat(CONFIG.ONLINE_ENABLED ? cfg.ONLINE_QUERIES.map(q => ({ label: 'Online: ' + q, q: q })) : []);
     queries.forEach(x => src.push({ label: 'News: ' + x.label, url: newsUrl_(x.q) }));
     if (CONFIG.BING_NEWS_ENABLED) queries.forEach(x => src.push({ label: 'Bing: ' + x.label, url: bingUrl_(x.q) }));
   }
@@ -417,12 +475,14 @@ function parseFeed_(xml) {
 function candidate_(it, source, filt, known, today) {
   const hay = it.title + ' ' + it.summary;
   if (it.published && Date.now() - it.published.getTime() > CONFIG.MAX_ITEM_AGE_DAYS * 86400000) return null;
-  if (!filt.place.test(hay) || !filt.event.test(hay)) return null;
+  if (!relevant_(hay, filt)) return null;
+  const online = !filt.place.test(hay);                           // accepted only through the online rule
   const matched = guessDomain_(hay, filt.domains);
   if (filt.fetchDomains.length && filt.fetchDomains.indexOf(matched) < 0) return null;   // unwanted domain
   const domain = matched || CONFIG.DEFAULT_DOMAIN;
   if (filt.exclude && filt.exclude.test(hay)) return null;
   if (isDuplicate_(it, known)) return null;
+  if (isSameEvent_({ title: it.title, sourceUrl: it.url }, known.records)) return null;
 
   const g = guessDates_(hay, it.published || new Date());
   if (g && (g.end || g.start) < today) return null;               // event already over
@@ -432,7 +492,7 @@ function candidate_(it, source, filt, known, today) {
   return {
     status: 'Draft', tentative: 'Yes', title: it.title, category: guessCategory_(hay), domain: domain,
     eventStart: g ? g.start : '', eventEnd: g ? g.end : '', deadline: dl, summary: it.summary.slice(0, 300),
-    _site: it.domain || '', _hay: hay,
+    _site: it.domain || '', _hay: hay, _online: online,
     notes: 'Auto-fetched (' + source.label + (it.publisher ? ', ' + it.publisher : '') + '). ' +
            (g || dl ? 'Dates were read from the text. ' : '') + 'Check venue and fee on the source page.',
     sourceUrl: it.url, foundOn: today
@@ -606,7 +666,7 @@ function enrichCandidates_(rows, filt, today) {
   rows.forEach(r => {
     // Trust rule: at least one real detail must have been found (before any assumption or placeholder).
     r._evidence = !!(r.eventStart || r.eventEnd || r.deadline || r.venue);
-    if (!r.venue) r.venue = placeName_(r._hay || r.title, filt);
+    if (!r.venue) r.venue = r._online ? 'Online' : placeName_(r._hay || r.title, filt);
   });
   rows.forEach(r => {                                           // drop items that turned out to be over
     if (r.eventStart && (r.eventEnd || r.eventStart) < today) r._over = true;
@@ -704,7 +764,7 @@ function aiFill_(rows, today) {
   for (const r of rows.slice(0, CONFIG.AI_MAX_PER_RUN)) {
     const prompt = 'Today is ' + today + ' (India). Read the text about a possible event and return JSON with keys: ' +
       'is_student_event (boolean: a hackathon, tech fest, expo, conference, workshop or meetup students can join), ' +
-      'in_gujarat (boolean), host, venue, start, end, deadline (registration deadline), category ' +
+      'in_gujarat (boolean), is_online (boolean: can be joined online from anywhere in India), host, venue, start, end, deadline (registration deadline), category ' +
       '(one of "Hackathon", "Conference", "Meetup", "Tech Fest / Expo"). Dates as YYYY-MM-DD. ' +
       'Use "" for anything the text does not state. Never guess or invent dates.\n\nTEXT:\n' + r._text;
     let res;
@@ -726,7 +786,9 @@ function aiFill_(rows, today) {
     if (!r.deadline && d('deadline') >= today) r.deadline = d('deadline');
     if (!r.venue && j.venue) r.venue = clean_(j.venue).slice(0, 150);
     if (!r.host && j.host) r.host = clean_(j.host).slice(0, 120);
-    if (j.is_student_event === false || j.in_gujarat === false) r._aiNo = j.is_student_event === false ? 'AI: not a student event' : 'AI: not in Gujarat';
+    if (j.is_student_event === false) r._aiNo = 'AI: not a student event';
+    else if (j.in_gujarat === false && j.is_online !== true) r._aiNo = 'AI: not in Gujarat and not online';
+    if (j.is_online === true && !r.venue) r.venue = 'Online';
     if ([r.eventStart, r.deadline, r.venue, r.host].join('|') !== before) n++;
     Utilities.sleep(800);
   }
@@ -874,7 +936,9 @@ function autoMaintain() {
     ensureColumns_(events, HEADERS); ensureColumns_(pending, PENDING_HEADERS);
     let imp = null, err = '';
     if (CONFIG.IMPORT_ENABLED) { try { imp = importInbox_(ss); } catch (e) { err = 'Excel import: ' + e.message; } }
+    ensureKeywords_(ss);
     publishMarked_(ss, true);                                     // rows set to Published that an edit trigger missed
+    dedupeSheets_(ss);                                            // duplicates already in the sheet
     const moved = archiveOld_(ss, events);
     purgeArchive_(ss);
     cleanupPending_(pending, ymd_(new Date()));
@@ -1082,7 +1146,7 @@ function importTables_(ss, tables, fileName, res) {
     const t = key_(r[eHead.indexOf('title')]), u = String(r[eHead.indexOf('sourceUrl')] || '').trim();
     if (t) byKey['t:' + t] = i + 2; if (u) byKey['u:' + u] = i + 2;
   });
-  const known = existingKeys_(null, pending, ss.getSheetByName(CONFIG.ARCHIVE_SHEET));
+  const known = existingKeys_(events, pending, ss.getSheetByName(CONFIG.ARCHIVE_SHEET));
   const today = ymd_(new Date()), toPublish = [], toPending = [];
 
   tables.forEach(t => {
@@ -1099,8 +1163,10 @@ function importTables_(ss, tables, fileName, res) {
 
       const hit = byKey['u:' + (rec.sourceUrl || '')] || byKey['t:' + key_(rec.title)];
       if (hit) { updateRow_(events, eHead, hit, rec); res.updated++; return; }
-      if (isDuplicate_({ url: rec.sourceUrl || '#none', title: rec.title }, known)) { res.skipped++; return; }
+      if (isDuplicate_({ url: rec.sourceUrl || '#none', title: rec.title }, known) ||
+          isSameEvent_({ title: rec.title, sourceUrl: rec.sourceUrl, eventStart: normDate_(rec.eventStart || '') }, known.records)) { res.skipped++; return; }
       known.titles.push(words_(rec.title)); if (rec.sourceUrl) known.urls[rec.sourceUrl] = true;
+      known.records.push(recordOf_({ title: rec.title, sourceUrl: rec.sourceUrl, eventStart: normDate_(rec.eventStart || '') }));
 
       const missing = checkRecord_(rec);
       const over = rec.eventStart && (rec.eventEnd || rec.eventStart).slice(0, 10) < today;
@@ -1143,18 +1209,125 @@ function normDate_(v) {
 
 /* ============================== HELPERS ============================== */
 function existingKeys_(events, pending, archive) {                          // every status counts, so rejects never return
-  const k = { urls: {}, titles: [] };
+  const k = { urls: {}, titles: [], records: [] };
   [events, pending, archive].forEach(sh => {
     if (!sh || sh.getLastRow() < 2) return;
-    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-    const t = head.indexOf('title'), u = head.indexOf('sourceUrl');
+    const head = headerRow_(sh);
+    const t = head.indexOf('title'), u = head.indexOf('sourceUrl'), st = head.indexOf('eventStart');
     sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getValues().forEach(r => {
       if (t > -1 && r[t]) k.titles.push(words_(r[t]));
       if (u > -1 && r[u]) k.urls[r[u]] = true;
+      if (t > -1 && r[t]) k.records.push(recordOf_({ title: r[t], sourceUrl: u > -1 ? r[u] : '', eventStart: st > -1 ? normDate_(fmt_(r[st])) : '' }));
     });
   });
   return k;
 }
+/* ---------- Same-event detection ---------- */
+// Words that say nothing about WHICH event it is: event words, news verbs, months, venues, filler.
+const GENERIC_WORDS_ = ('hackathon hackathons codeathon ideathon datathon buildathon techfest tech fest fest summit conference conclave ' +
+  'meetup workshop symposium bootcamp webinar seminar expo exhibition challenge competition contest event events edition annual ' +
+  'national state level international global world india indian gujarat ahmedabad gandhinagar university college institute ' +
+  'school students student registration registrations register open opens opened begins begin begun launch launched launches ' +
+  'announced announces announce organised organized organises organizes organising hosted hosts host hosting held hold holds ' +
+  'hour hours online offline virtual hybrid grand finale round final the and for with from this that will are has have its ' +
+  'new day days week month year 2024 2025 2026 2027 2028 prize prizes win wins winners lakh crore worth team teams apply last ' +
+  'date deadline innovation technology tech over under into onto about after before during among across more than also all ' +
+  'their them they top key major mega big first second third edition likely expected set says said says amid ahead upcoming ' +
+  'january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec ' +
+  'inaugurate inaugurates inaugurated inauguration modi minister chief govt government state centre center central city district ' +
+  'participate participates participated participation participants countries country delegates signs signed sign mou mous ' +
+  'mahatma mandir convention hall auditorium campus hotel venue stadium celebrate celebrates celebrated celebration').split(' ');
+const PLACE_TOKENS_ = words_(CONFIG.PLACE_WORDS.concat(CONFIG.SEARCH_PLACES).join(' '));   // college/city names are not event names
+function sigWords_(title) {
+  return words_(title).filter(w => GENERIC_WORDS_.indexOf(w) < 0 && PLACE_TOKENS_.indexOf(w) < 0 && !/^\d+$/.test(w) && !/^\d+(st|nd|rd|th)$/.test(w));
+}
+// Name-like words: written with a capital letter in the original title (Vibrant, HackIEEE, SpaceTech, Odoo).
+function nameWords_(title) {
+  const caps = {};
+  String(title).replace(/[A-Za-z0-9][A-Za-z0-9'.-]*/g, w => { if (/[A-Z]/.test(w)) caps[w.toLowerCase().replace(/[^a-z0-9]/g, '')] = true; return w; });
+  return sigWords_(title).filter(w => caps[w] && w.length >= 3);
+}
+function recordOf_(r) {
+  return { url: String(r.sourceUrl || '').trim(), words: words_(r.title), sig: sigWords_(r.title), names: nameWords_(r.title),
+           start: String(r.eventStart || '').slice(0, 10) };
+}
+const dayDiff_ = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+// True when row describes the same event as one of the records.
+function isSameEvent_(row, records) {
+  const me = recordOf_(row);
+  return records.some(o => {
+    if (me.url && o.url && me.url === o.url) return true;
+    if (jaccard_(me.words, o.words) >= CONFIG.SIMILARITY_LIMIT) return true;
+    const sharedNames = me.names.filter(w => o.names.indexOf(w) > -1).length;
+    const shared = me.sig.filter(w => o.sig.indexOf(w) > -1).length;
+    const cover = me.sig.length && o.sig.length ? shared / Math.min(me.sig.length, o.sig.length) : 0;
+    if (me.start && o.start) {                                   // both dated: dates must agree
+      return dayDiff_(me.start, o.start) <= 2 && (sharedNames >= 1 || cover >= 0.5);
+    }
+    if (!sharedNames) return false;                              // one or both undated: need the same name
+    return sharedNames / Math.max(me.names.length, o.names.length, 1) >= 0.5 || sharedNames >= 2;
+  });
+}
+// Accepts local items (Gujarat place + event word) and online hackathons (online word + hackathon word).
+// Accepts local items (Gujarat place + event word) and online hackathons (online word + hackathon word).
+// Items that are not hackathon-type must also mention students, colleges or developers.
+function relevant_(hay, filt) {
+  const local = filt.place.test(hay) && filt.event.test(hay);
+  const online = !!(filt.online && filt.online.test(hay) && filt.onlineEvent.test(hay));
+  if (!local && !online) return false;
+  if (filt.exclude && filt.exclude.test(hay)) return false;
+  if (filt.student && !filt.onlineEvent.test(hay) && !filt.student.test(hay)) return false;
+  return true;
+}
+
+// Duplicates already in Events / Pending Review: keep the best copy, mark the rest Rejected.
+function removeDuplicates() {
+  const n = dedupeSheets_(SpreadsheetApp.getActive());
+  toast_(n ? n + ' row(s) marked Rejected: duplicates or non-student events (see notes).' : 'No duplicates or non-student events found.');
+}
+function dedupeSheets_(ss) {
+  let n = 0;
+  const all = [];
+  const cfg = getSettings_();
+  const exclude = cfg.EXCLUDE_WORDS.length ? wordRegex_(cfg.EXCLUDE_WORDS) : null;
+  const student = cfg.STUDENT_WORDS.length ? wordRegex_(cfg.STUDENT_WORDS) : null, hack = wordRegex_(cfg.ONLINE_EVENT_WORDS);
+  // Rows the script added itself must pass the same student rule as new items.
+  const notForStudents = text => (exclude && exclude.test(text)) || (student && !hack.test(text) && !student.test(text));
+  [CONFIG.EVENTS_SHEET, CONFIG.PENDING_SHEET].forEach(name => {
+    const sh = ss.getSheetByName(name);
+    if (!sh || sh.getLastRow() < 2) return;
+    const head = headerRow_(sh), col = h => head.indexOf(h);
+    sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getValues().forEach((r, i) => {
+      const st = String(r[col('status')]).toLowerCase();
+      if (st === 'rejected' || st === 'archived' || !r[col('title')]) return;
+      const note = col('notes') > -1 ? String(r[col('notes')]) : '';
+      const auto = /^(Held: .*)?(Auto-fetched|Auto-published|Deadline not published)/.test(note) || /Auto-(fetched|published)/.test(note);
+      if (auto && notForStudents(r[col('title')] + ' ' + (col('summary') > -1 ? r[col('summary')] : ''))) {
+        sh.getRange(i + 2, col('status') + 1).setValue('Rejected');
+        if (col('notes') > -1) sh.getRange(i + 2, col('notes') + 1).setValue('Not a student event (business/government event, or no students, colleges or developers mentioned). ' + note);
+        n++; return;
+      }
+      const filled = ['host', 'venue', 'eventStart', 'eventEnd', 'deadline', 'summary', 'description', 'prizes', 'sourceUrl']
+        .filter(h => col(h) > -1 && String(r[col(h)]).trim()).length;
+      all.push({ sh: sh, head: head, row: i + 2, id: r[col('id')], title: r[col('title')],
+        rec: recordOf_({ title: r[col('title')], sourceUrl: col('sourceUrl') > -1 ? r[col('sourceUrl')] : '', eventStart: normDate_(fmt_(r[col('eventStart')])) }),
+        score: (name === CONFIG.EVENTS_SHEET ? 100 : 0) + (st === 'published' ? 50 : 0) +
+               (String(r[col('tentative')]).toLowerCase() === 'no' ? 30 : 0) + filled });
+    });
+  });
+  all.sort((a, b) => b.score - a.score || (Number(a.id) || 1e9) - (Number(b.id) || 1e9));
+  const keep = [];
+  all.forEach(x => {
+    const twin = keep.find(k => isSameEvent_({ title: x.title, sourceUrl: x.rec.url, eventStart: x.rec.start }, [k.rec]));
+    if (!twin) { keep.push(x); return; }
+    const sC = x.head.indexOf('status') + 1, nC = x.head.indexOf('notes') + 1;
+    x.sh.getRange(x.row, sC).setValue('Rejected');
+    if (nC) x.sh.getRange(x.row, nC).setValue('Duplicate of "' + twin.title + '"' + (twin.id ? ' (id ' + twin.id + ')' : '') + '. ' + x.sh.getRange(x.row, nC).getValue());
+    n++;
+  });
+  return n;
+}
+
 function isDuplicate_(it, known) {
   if (known.urls[it.url]) return true;
   const w = words_(it.title);
